@@ -212,7 +212,8 @@ var members = boxId == null ? new List<string>() : (await jf.GetFromJsonAsync<Js
 Expect(boxAdded == 2 && members.Count == 2 && leavingIds.All(i => members.Contains(i, StringComparer.OrdinalIgnoreCase)), "Leaving soon: collection created in Jellyfin with a season and a movie");
 var (_, removedFromBox) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
 var after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
-var (again, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+var (again, againRemoved) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+Console.WriteLine($"  collection: removed {removedFromBox}, then {after.Count} left ({string.Join(",", after)}; movie {movie.MovieId}), second sync +{again} -{againRemoved}");
 Expect(removedFromBox == 1 && after.Count == 1 && again == 0, "Leaving soon: items leave the collection, and a second sync changes nothing");
 
 var dry = await svc.CleanupAsync(true, false, default);

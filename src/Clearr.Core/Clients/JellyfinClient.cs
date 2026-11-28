@@ -207,7 +207,8 @@ public class JellyfinClient
             await gate.WaitAsync(ct);
             try
             {
-                return await _api.GetAsync($"Items?Recursive=true&EnableImages=false&EnableImageTypes=None&StartIndex={start}&Limit={Page}&{query}", ct) ?? new JsonObject();
+                // CollapseBoxSetItems=false: otherwise a user's movies that are in a collection come back as the collection.
+                return await _api.GetAsync($"Items?Recursive=true&CollapseBoxSetItems=false&EnableImages=false&EnableImageTypes=None&StartIndex={start}&Limit={Page}&{query}", ct) ?? new JsonObject();
             }
             finally
             {
