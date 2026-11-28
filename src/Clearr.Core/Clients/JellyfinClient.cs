@@ -37,8 +37,12 @@ public class JellyfinClient
     /// <summary>Makes a collection (BoxSet) hold exactly these items; created when it doesn't exist yet.</summary>
     public async Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct)
     {
-        // All collections, matched by name: Jellyfin's search doesn't find a collection it has only just created.
-        var found = await _api.GetAsync("Items?Recursive=true&IncludeItemTypes=BoxSet&EnableImages=false", ct);
+        // Collections are only listed for a user, so look as an administrator. All of them, matched by name:
+        // Jellyfin's search doesn't find a collection it has only just created.
+        var users = (await _api.GetAsync("Users", ct)).Arr().ToList();
+        var admin = users.FirstOrDefault(u => u["Policy"].Bool("IsAdministrator")) ?? users.FirstOrDefault();
+        var asUser = admin?.Str("Id") is string uid ? "&userId=" + uid : "";
+        var found = await _api.GetAsync("Items?Recursive=true&IncludeItemTypes=BoxSet&EnableImages=false" + asUser, ct);
         var collection = found?["Items"].Arr().FirstOrDefault(i => string.Equals(i.Str("Name"), name, StringComparison.OrdinalIgnoreCase));
         var wanted = new HashSet<string>(itemIds, StringComparer.OrdinalIgnoreCase);
         string id;
@@ -57,7 +61,7 @@ public class JellyfinClient
             id = created.Str("Id") ?? throw new ApiException("Jellyfin didn't return the new collection");
         }
 
-        var members = (await _api.GetAsync($"Items?ParentId={id}&Recursive=false", ct))?["Items"].Arr()
+        var members = (await _api.GetAsync($"Items?ParentId={id}&Recursive=false&CollapseBoxSetItems=false{asUser}", ct))?["Items"].Arr()
             .Select(i => i.Str("Id")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new();
         var add = wanted.Where(x => !members.Contains(x)).ToList();
         var remove = members.Where(x => !wanted.Contains(x)).ToList();
