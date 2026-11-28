@@ -214,7 +214,8 @@ var (_, removedFromBox) = await jfSource.SyncCollectionAsync("Leaving soon", new
 var after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
 var (again, againRemoved) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
 Console.WriteLine($"  collection: removed {removedFromBox}, then {after.Count} left ({string.Join(",", after)}; movie {movie.MovieId}), second sync +{again} -{againRemoved}");
-Expect(removedFromBox == 1 && after.Count == 1 && again == 0, "Leaving soon: items leave the collection, and a second sync changes nothing");
+var boxCount = (await jf.GetFromJsonAsync<JsonObject>("Items?Recursive=true&IncludeItemTypes=BoxSet"))!["Items"]!.AsArray().Count(x => x!["Name"]?.GetValue<string>() == "Leaving soon");
+Expect(removedFromBox == 1 && after.Count == 1 && again == 0 && boxCount == 1, "Leaving soon: items leave the collection, a second sync changes nothing, and there's one collection");
 
 var dry = await svc.CleanupAsync(true, false, default);
 foreach (var a in dry.Actions) Console.WriteLine($"  dry: {a.Action} {a.Title} {a.SeasonName} {a.Bytes} :: {a.Detail}");

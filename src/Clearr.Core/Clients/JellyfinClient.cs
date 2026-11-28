@@ -37,7 +37,8 @@ public class JellyfinClient
     /// <summary>Makes a collection (BoxSet) hold exactly these items; created when it doesn't exist yet.</summary>
     public async Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct)
     {
-        var found = await _api.GetAsync("Items?Recursive=true&IncludeItemTypes=BoxSet&SearchTerm=" + Uri.EscapeDataString(name), ct);
+        // All collections, matched by name: Jellyfin's search doesn't find a collection it has only just created.
+        var found = await _api.GetAsync("Items?Recursive=true&IncludeItemTypes=BoxSet&EnableImages=false", ct);
         var collection = found?["Items"].Arr().FirstOrDefault(i => string.Equals(i.Str("Name"), name, StringComparison.OrdinalIgnoreCase));
         var wanted = new HashSet<string>(itemIds, StringComparer.OrdinalIgnoreCase);
         string id;
