@@ -137,6 +137,11 @@ public class ClearrSettings
     // ---- Seerr (optional): removed shows and movies are removed there too ----
     public ConnectionSettings Seerr { get; set; } = new();
 
+    // ---- Leaving soon collection in Jellyfin ----
+    public bool LeavingSoonCollection { get; set; }
+
+    public string LeavingSoonName { get; set; } = "Leaving soon";
+
     // ---- Notifications ----
     public NotificationSettings Notifications { get; set; } = new();
 

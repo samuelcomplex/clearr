@@ -253,6 +253,31 @@ internal static class SafetyTests
         Expect((await new Clearr.Clients.SeerrClient(new HttpClient(), badKey.Seerr).TestAsync(default).ContinueWith(t => t.IsFaulted)), "Seerr: Test fails with a wrong API key");
         await envs.StopAsync();
 
+        // Leaving soon: what waits for its grace period (or the size limit) is in the collection; removed and kept items aren't.
+        var bl = new WorldBuilder(seed: 10);
+        bl.User("u1", "Anna");
+        var gone = bl.Show("Finished Long Ago", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1);
+        var soon = bl.Show("Finished Yesterday", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1);
+        var keptSoon = bl.Show("Kept But Finished", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1, sonarrTags: new[] { "keep" });
+        var half = bl.Show("Half Watched", "Ended", new[] { 2 }, inSonarr: true, gbPerFile: 1);
+        var soonMovie = bl.Movie("Movie Finished Yesterday", inRadarr: true, gb: 1);
+        bl.WatchAll("u1", gone, 30);
+        bl.WatchAll("u1", soon, 1);
+        bl.WatchAll("u1", keptSoon, 1);
+        bl.Watch("u1", half.Episodes.Take(1), 1);
+        bl.WatchMovie("u1", soonMovie, true, 1);
+        var envl = await Env.StartAsync(bl.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, GraceDays = 7, LeavingSoonCollection = true });
+        bl.World.Collections["old"] = ("Leaving soon", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { half.Id });
+        await envl.Engine.CleanupAsync(false, true, default);
+        var leaving = bl.World.Collections["old"].Items;
+        Expect(leaving.SetEquals(new[] { soon.Id, soonMovie.Id }) && bl.World.Collections.Count == 1, "Leaving soon: the collection holds what waits for its grace period; removed, kept and unfinished items are taken out");
+        var leaveOff = envl.Settings.Get();
+        leaveOff.MoviesMode = CleanupMode.DryRun;
+        envl.Settings.Save(leaveOff);
+        await envl.Engine.CleanupAsync(true, true, default);
+        Expect(bl.World.Collections["old"].Items.Contains(soon.Id) && !bl.World.Collections["old"].Items.Contains(soonMovie.Id), "Leaving soon: kinds not in Delete mode aren't listed (nothing is leaving)");
+        await envl.StopAsync();
+
         // Grace period, someone still watching, someone who never started.
         var b4 = new WorldBuilder(seed: 4);
         b4.User("u1", "Anna");

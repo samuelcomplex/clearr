@@ -273,5 +273,8 @@
   "outcome.seerrRemoved": "removed in Seerr",
   "outcome.seerrNotFound": "not in Seerr",
   "outcome.seerrNoId": "no TMDB id, so not removed in Seerr",
-  "outcome.seerrFailed": "couldn't remove it in Seerr: {error}"
+  "outcome.seerrFailed": "couldn't remove it in Seerr: {error}",
+  "leaving.enable": "Keep a Leaving soon collection in Jellyfin",
+  "leaving.name": "Collection name",
+  "leaving.hint": "Shows, seasons and movies that will be removed once their grace period ends, so everyone sees them and can finish or keep them in time. Updated after every scheduled run, for kinds in Delete mode."
 }

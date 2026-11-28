@@ -12,6 +12,13 @@ public interface ILibrarySource
     Task RefreshAsync(CancellationToken ct);
 }
 
+/// <summary>A library source that can keep a Jellyfin collection in step (the Leaving soon collection).</summary>
+public interface ICollectionTarget
+{
+    /// <summary>Makes the collection hold exactly these items (created when needed). Returns how many were added and removed.</summary>
+    Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct);
+}
+
 /// <summary>What a direct (Jellyfin) removal targets: a whole show, one season, or a movie.</summary>
 public record DirectTarget(string Kind, string ItemId, string? SeasonId, int? SeasonNumber);
 
@@ -264,7 +271,33 @@ public sealed class ClearrEngine : IDisposable
             await NotifyAsync(notice);
         }
 
+        if (Interlocked.Exchange(ref _leaving, null) is List<string> leaving)
+        {
+            await SyncLeavingSoonAsync(leaving, ct);
+        }
+
         return result;
+    }
+
+    private List<string>? _leaving;
+
+    private async Task SyncLeavingSoonAsync(List<string> ids, CancellationToken ct)
+    {
+        if (_source is not ICollectionTarget target)
+        {
+            return;
+        }
+
+        var name = (_settings().LeavingSoonName ?? "").Trim();
+        try
+        {
+            var (added, removed) = await target.SyncCollectionAsync(name.Length > 0 ? name : "Leaving soon", ids, ct);
+            _log.LogInformation("Leaving soon collection: {Count} items ({Added} added, {Removed} removed)", ids.Count, added, removed);
+        }
+        catch (Exception ex) when (ex is ApiException or InvalidOperationException or ArgumentException)
+        {
+            _log.LogWarning("Leaving soon collection not updated: {Message}", ex.Message);
+        }
     }
 
     /// <summary>Language for notifications: the Language setting, else the host's (the plugin passes Jellyfin's).</summary>
@@ -616,6 +649,11 @@ public sealed class ClearrEngine : IDisposable
                 result.Actions.Add(entry);
             }
 
+            if (record && s.LeavingSoonCollection)
+            {
+                _leaving = LeavingSoon.Items(report, s, result.Actions);
+            }
+
             // Let any file-list requests still in flight finish (their errors were reported per item above).
             await Task.WhenAll(episodeFiles.Values).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
@@ -695,7 +733,7 @@ public sealed class ClearrEngine : IDisposable
 }
 
 /// <summary>Reads the library through Jellyfin's web API (used by the Clearr app).</summary>
-public class JellyfinApiSource : ILibrarySource
+public class JellyfinApiSource : ILibrarySource, ICollectionTarget
 {
     private readonly IHttpClientFactory _http;
     private readonly Func<ClearrSettings> _settings;
@@ -720,6 +758,9 @@ public class JellyfinApiSource : ILibrarySource
     }
 
     public Task<LibrarySnapshot> LoadAsync(CancellationToken ct) => Client().LoadAsync(ct);
+
+    public Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct) =>
+        Client().SyncCollectionAsync(name, itemIds, ct);
 
     public Task RefreshAsync(CancellationToken ct) => Client().RefreshLibraryAsync(ct);
 }
@@ -781,4 +822,53 @@ public static class RootFolders
     public static bool Excluded(string? root, ClearrSettings s) =>
         root != null && s.ExcludedRootFolders.Count > 0
         && s.ExcludedRootFolders.Any(x => string.Equals(Normalize(x), Normalize(root), StringComparison.OrdinalIgnoreCase));
+}
+
+/// <summary>What goes in the Leaving soon collection.</summary>
+public static class LeavingSoon
+{
+    /// <summary>
+    /// Items in a kind that's in Delete mode, that will be removed once their grace period ends, or that are
+    /// ready now but weren't removed this run (the size limit, say). Whole shows when Clearr would remove the whole show,
+    /// otherwise their seasons. Items removed in this run are left out.
+    /// </summary>
+    public static List<string> Items(WatchReport report, ClearrSettings s, IEnumerable<HistoryEntry> actions)
+    {
+        static bool Leaving(bool eligible, Msg? reason) => eligible || reason?.Code == "reason.grace";
+        var removed = actions.Where(a => a.Action == "Deleted").Select(a => (a.Kind, a.Title, a.SeasonName)).ToHashSet();
+        var ids = new List<string>();
+        if (s.ShowsMode == CleanupMode.Delete)
+        {
+            foreach (var show in report.Shows.Where(x => x.Via != null && !x.Kept))
+            {
+                if (s.DeleteShows && Leaving(show.Eligible, show.ReasonMsg))
+                {
+                    if (!removed.Contains(("Show", show.Name, null)))
+                    {
+                        ids.Add(show.ShowId);
+                    }
+
+                    continue;
+                }
+
+                if (s.DeleteSeasons)
+                {
+                    ids.AddRange(show.Seasons
+                        .Where(x => x.Number.HasValue && !x.Kept && Leaving(x.Eligible, x.ReasonMsg) && !removed.Contains(("Season", show.Name, x.Name)))
+                        .Select(x => x.SeasonId)
+                        .Where(id => !id.Contains(':', StringComparison.Ordinal))); // seasons Jellyfin has no item for
+                }
+            }
+        }
+
+        if (s.MoviesMode == CleanupMode.Delete)
+        {
+            ids.AddRange(report.Movies
+                .Where(m => m.Via != null && !m.Kept && Leaving(m.Eligible, m.ReasonMsg)
+                    && !removed.Contains(("Movie", m.Name + (m.Year.HasValue ? $" ({m.Year})" : ""), null)))
+                .Select(m => m.MovieId));
+        }
+
+        return ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 }

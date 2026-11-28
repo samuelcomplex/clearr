@@ -43,6 +43,9 @@ public class FakeWorld
 
     public int Requests;
 
+    /// <summary>Jellyfin collections: id → (name, member ids).</summary>
+    public Dictionary<string, (string Name, HashSet<string> Items)> Collections { get; } = new();
+
     /// <summary>Seerr's media: ("movie"|"tv", TMDB id) → media id. Shows' TMDB id is their TVDB id + 70000.</summary>
     public Dictionary<(string Kind, int Tmdb), int> SeerrMedia { get; } = new();
 
@@ -129,8 +132,42 @@ public static class FakeServers
             ? P(w.Users.Select(u => new { Id = u.Id, Name = u.Name, Policy = new { IsDisabled = false } }))
             : Results.StatusCode(401));
         app.MapPost("/jf/Library/Refresh", () => { w.JellyfinRefreshes++; return Results.NoContent(); });
+        app.MapPost("/jf/Collections", (HttpContext c) =>
+        {
+            var id = Guid.NewGuid().ToString("N");
+            w.Collections[id] = (c.Request.Query["Name"].ToString(), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            return P(new { Id = id });
+        });
+        app.MapPost("/jf/Collections/{id}/Items", (string id, HttpContext c) =>
+        {
+            foreach (var x in c.Request.Query["Ids"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                w.Collections[id].Items.Add(x);
+            }
+
+            return Results.NoContent();
+        });
+        app.MapDelete("/jf/Collections/{id}/Items", (string id, HttpContext c) =>
+        {
+            foreach (var x in c.Request.Query["Ids"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                w.Collections[id].Items.Remove(x);
+            }
+
+            return Results.NoContent();
+        });
         app.MapGet("/jf/Items", (HttpContext c) =>
         {
+            if (c.Request.Query["IncludeItemTypes"] == "BoxSet")
+            {
+                return P(new { Items = w.Collections.Select(x => new { Id = x.Key, x.Value.Name }), TotalRecordCount = w.Collections.Count });
+            }
+
+            if (c.Request.Query.TryGetValue("ParentId", out var parent) && w.Collections.TryGetValue(parent.ToString(), out var col))
+            {
+                return P(new { Items = col.Items.Select(x => new { Id = x }), TotalRecordCount = col.Items.Count });
+            }
+
             if (!JfAuth(c))
             {
                 return Results.StatusCode(401);

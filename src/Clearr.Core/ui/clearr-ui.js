@@ -161,6 +161,8 @@
             check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin') +
             '<label>' + e('settings.keepTag') + '<input name="keepTag"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
             check('keepFavorites', 'settings.keepFavorites') +
+            check('leavingSoonCollection', 'leaving.enable') +
+            '<label>' + e('leaving.name') + '<input name="leavingSoonName"><span class="cl-hint">' + e('leaving.hint') + '</span></label>' +
             '<h3>' + e('roots.title') + '</h3><p class="cl-hint">' + e('roots.hint') + '</p><div data-el="roots" class="cl-users"></div>' +
 
             '<h2>' + e('settings.droppedOff') + '</h2>' +

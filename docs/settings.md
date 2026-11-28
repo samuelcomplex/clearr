@@ -51,6 +51,7 @@ Nothing is ever removed unless that kind's mode is **Delete**, and the mode is c
 | **Refresh the Jellyfin library after a cleanup** | On | So removed items disappear from Jellyfin straight away. |
 | **Keep tag** | `keep` | Items with this tag in Jellyfin, Sonarr or Radarr are never removed. Case doesn't matter. |
 | **Root folders** | none | Tick a Sonarr or Radarr root folder (such as `/kids` or `/anime`) to keep everything in it, instead of marking each item Keep. The list is read from Sonarr and Radarr. Only items Sonarr/Radarr manage have a root folder. |
+| **Leaving soon collection** | Off | Keeps a Jellyfin collection (named *Leaving soon* unless you change it) with the shows, seasons and movies that will be removed once their grace period ends, so everyone sees them on the home screen and can finish them or mark them Keep. Updated after every scheduled run, for shows and movies in Delete mode; items leave it when they're removed, kept or someone starts watching again. Turning the option off leaves the collection as it is; delete it in Jellyfin if you don't want it. Give it a Grace period of a few days so there's time to notice. |
 | **Keep favourites** | On | A show, season or movie that a tracked user has marked as a favourite in Jellyfin is kept, like a Keep. Favourites of users excluded under **Users** don't count. Unmark it in Jellyfin to let it go. |
 
 ## Flags

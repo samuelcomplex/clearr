@@ -273,5 +273,8 @@
   "outcome.seerrRemoved": "borttagen i Seerr",
   "outcome.seerrNotFound": "finns inte i Seerr",
   "outcome.seerrNoId": "inget TMDB-id, så inte borttagen i Seerr",
-  "outcome.seerrFailed": "kunde inte ta bort den i Seerr: {error}"
+  "outcome.seerrFailed": "kunde inte ta bort den i Seerr: {error}",
+  "leaving.enable": "Håll en samling i Jellyfin med det som snart försvinner",
+  "leaving.name": "Samlingens namn",
+  "leaving.hint": "Serier, säsonger och filmer som tas bort när väntetiden är slut, så att alla ser dem och hinner se klart eller behålla dem. Uppdateras efter varje schemalagd körning, för typer i läget Radera."
 }

@@ -34,6 +34,45 @@ public class JellyfinClient
             .ToList();
     }
 
+    /// <summary>Makes a collection (BoxSet) hold exactly these items; created when it doesn't exist yet.</summary>
+    public async Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct)
+    {
+        var found = await _api.GetAsync("Items?Recursive=true&IncludeItemTypes=BoxSet&SearchTerm=" + Uri.EscapeDataString(name), ct);
+        var collection = found?["Items"].Arr().FirstOrDefault(i => string.Equals(i.Str("Name"), name, StringComparison.OrdinalIgnoreCase));
+        var wanted = new HashSet<string>(itemIds, StringComparer.OrdinalIgnoreCase);
+        string id;
+        if (collection?.Str("Id") is string existing)
+        {
+            id = existing;
+        }
+        else
+        {
+            if (wanted.Count == 0)
+            {
+                return (0, 0);
+            }
+
+            var created = await _api.PostAsync("Collections?Name=" + Uri.EscapeDataString(name), null, ct);
+            id = created.Str("Id") ?? throw new ApiException("Jellyfin didn't return the new collection");
+        }
+
+        var members = (await _api.GetAsync($"Items?ParentId={id}&Recursive=false", ct))?["Items"].Arr()
+            .Select(i => i.Str("Id")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new();
+        var add = wanted.Where(x => !members.Contains(x)).ToList();
+        var remove = members.Where(x => !wanted.Contains(x)).ToList();
+        foreach (var batch in add.Chunk(40))
+        {
+            await _api.PostAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", null, ct);
+        }
+
+        foreach (var batch in remove.Chunk(40))
+        {
+            await _api.DeleteAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", ct);
+        }
+
+        return (add.Count, remove.Count);
+    }
+
     public Task RefreshLibraryAsync(CancellationToken ct) => _api.PostAsync("Library/Refresh", null, ct);
 
     public async Task<LibrarySnapshot> LoadAsync(CancellationToken ct)

@@ -202,6 +202,19 @@ Expect(show?.Seasons.FirstOrDefault(x => x.Number == 1)?.Eligible == true, "Seas
 Expect(show?.Seasons.FirstOrDefault(x => x.Number == 2)?.Eligible == false, "Season 2 nobody started → kept");
 Expect(movie?.Eligible == true, "Movie finished → eligible: " + movie?.Reason);
 
+// Leaving soon collection against the real Jellyfin Collections API (before anything is deleted).
+var jfSource = new JellyfinApiSource(new Factory(), settings.Get);
+var leavingIds = new[] { show!.Seasons.First(x => x.Number == 1).SeasonId, movie!.MovieId };
+var (boxAdded, _) = await jfSource.SyncCollectionAsync("Leaving soon", leavingIds, default);
+var boxsets = await jf.GetFromJsonAsync<JsonObject>("Items?Recursive=true&IncludeItemTypes=BoxSet");
+var boxId = boxsets!["Items"]!.AsArray().FirstOrDefault(x => x!["Name"]?.GetValue<string>() == "Leaving soon")?["Id"]?.GetValue<string>();
+var members = boxId == null ? new List<string>() : (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
+Expect(boxAdded == 2 && members.Count == 2 && leavingIds.All(i => members.Contains(i, StringComparer.OrdinalIgnoreCase)), "Leaving soon: collection created in Jellyfin with a season and a movie");
+var (_, removedFromBox) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+var after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
+var (again, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+Expect(removedFromBox == 1 && after.Count == 1 && again == 0, "Leaving soon: items leave the collection, and a second sync changes nothing");
+
 var dry = await svc.CleanupAsync(true, false, default);
 foreach (var a in dry.Actions) Console.WriteLine($"  dry: {a.Action} {a.Title} {a.SeasonName} {a.Bytes} :: {a.Detail}");
 Expect(dry.Actions.Count(a => a.Action == "WouldDelete") == 2 && dry.TotalBytes > 0, "Dry run lists season 1 and the movie with real sizes");
