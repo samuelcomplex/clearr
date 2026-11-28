@@ -120,6 +120,40 @@ public static class Analyzer
 
         (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, showKept, showBlock ?? noSonarr ?? notManaged);
         r.Reason = r.ReasonMsg.ToString();
+
+        // Daily shows: never removed whole or by season; each watched episode goes on its own, through Sonarr only.
+        if (s.DailyTag.Length > 0 && show.ArrId.HasValue && show.ArrTags.Any(t => string.Equals(t, s.DailyTag, StringComparison.OrdinalIgnoreCase)))
+        {
+            r.Daily = true;
+            var keptSeasons = r.Seasons.Where(x => x.Kept).Select(x => x.SeasonId).ToHashSet();
+            if (!showKept && lib.SonarrConnected)
+            {
+                foreach (var season in seasons.Where(x => x.Number.HasValue && !keptSeasons.Contains(x.Id)))
+                {
+                    foreach (var ep in season.Episodes.Where(e => e.Number.HasValue))
+                    {
+                        var progress = users.Select(u => Measure(u, new List<EpisodeInfo> { ep }, lib, s, now)).ToList();
+                        var (ok, why) = Decide(progress, s, now, false, null);
+                        if (ok)
+                        {
+                            r.ReadyEpisodes.Add(new EpisodeReport { EpisodeId = ep.Id, Season = season.Number!.Value, Number = ep.Number!.Value, ReasonMsg = why });
+                        }
+                    }
+                }
+            }
+
+            var daily = new Msg("reason.daily", new() { ["count"] = r.ReadyEpisodes.Count });
+            r.Eligible = false;
+            r.ReasonMsg = daily;
+            r.Reason = daily.ToString();
+            foreach (var sr in r.Seasons)
+            {
+                sr.Eligible = false;
+                sr.ReasonMsg = daily;
+                sr.Reason = sr.ReasonMsg.ToString();
+            }
+        }
+
         return r;
     }
 

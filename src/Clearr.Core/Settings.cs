@@ -137,6 +137,9 @@ public class ClearrSettings
     // ---- Seerr (optional): removed shows and movies are removed there too ----
     public ConnectionSettings Seerr { get; set; } = new();
 
+    /// <summary>Sonarr tag for daily shows (news, talk shows): removed episode by episode. Empty = off.</summary>
+    public string DailyTag { get; set; } = "";
+
     // ---- Leaving soon collection in Jellyfin ----
     public bool LeavingSoonCollection { get; set; }
 

@@ -276,5 +276,11 @@
   "outcome.seerrFailed": "kunde inte ta bort den i Seerr: {error}",
   "leaving.enable": "Håll en samling i Jellyfin med det som snart försvinner",
   "leaving.name": "Samlingens namn",
-  "leaving.hint": "Serier, säsonger och filmer som tas bort när väntetiden är slut, så att alla ser dem och hinner se klart eller behålla dem. Uppdateras efter varje schemalagd körning, för typer i läget Radera."
+  "leaving.hint": "Serier, säsonger och filmer som tas bort när väntetiden är slut, så att alla ser dem och hinner se klart eller behålla dem. Uppdateras efter varje schemalagd körning, för typer i läget Radera.",
+  "settings.dailyTag": "Tagg för dagliga program (Sonarr)",
+  "settings.dailyTagHint": "Tomt = av. Serier med den här Sonarr-taggen (nyheter, pratprogram) tas aldrig bort per säsong; i stället försvinner varje avsnitt när alla som började det har sett klart, efter väntetiden. Serien fortsätter bevakas för nya avsnitt.",
+  "reason.daily": "Dagligt program: sedda avsnitt tas bort ett i taget ({count} klara)",
+  "outcome.episodeDeleted": "avsnittsfilen raderad i Sonarr; avsnittet bevakas inte längre",
+  "outcome.sharedFile": "Behålls: filen innehåller också ett avsnitt som inte är färdigsett",
+  "outcome.sameFile": "Togs bort med det tidigare avsnittet i samma fil"
 }

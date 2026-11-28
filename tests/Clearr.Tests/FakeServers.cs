@@ -43,6 +43,9 @@ public class FakeWorld
 
     public int Requests;
 
+    /// <summary>Sonarr episode number of each episode file (the k-th file of a season is episode k).</summary>
+    public Dictionary<int, int> FileEpisode { get; } = new();
+
     /// <summary>Jellyfin collections: id → (name, member ids).</summary>
     public Dictionary<string, (string Name, HashSet<string> Items)> Collections { get; } = new();
 
@@ -268,6 +271,32 @@ public static class FakeServers
             w.SonarrSeries[id] = body;
             w.Record($"PUT series {id}");
             return Results.Text(body.ToJsonString(), "application/json");
+        });
+        app.MapGet("/sonarr/api/v3/episode", (int seriesId) =>
+        {
+            var tvdb = w.SonarrSeries[seriesId]["tvdbId"]!.GetValue<int>();
+            var show = w.Shows.Single(x => x.Tvdb == tvdb);
+            var numbers = w.Episodes.Where(e => e.SeriesId == show.Id).Select(e => (Season: e.Season, Number: e.Number))
+                .Concat(w.EpisodeFiles.Where(f => f.SeriesId == seriesId).Select(f => (Season: f.Season, Number: w.FileEpisode.GetValueOrDefault(f.Id))))
+                .Distinct();
+            return Results.Json(numbers.Select(n => new
+            {
+                id = seriesId * 100000 + n.Season * 1000 + n.Number,
+                seriesId,
+                seasonNumber = n.Season,
+                episodeNumber = n.Number,
+                episodeFileId = w.EpisodeFiles.Where(f => f.SeriesId == seriesId && f.Season == n.Season && w.FileEpisode.GetValueOrDefault(f.Id) == n.Number).Select(f => f.Id).FirstOrDefault(),
+            }));
+        });
+        app.MapPut("/sonarr/api/v3/episode/monitor", async (HttpContext c) =>
+        {
+            var body = JsonNode.Parse(await new StreamReader(c.Request.Body).ReadToEndAsync())!;
+            foreach (var id in body["episodeIds"]!.AsArray())
+            {
+                w.Record($"PUT episodemonitor {id!.GetValue<int>()}");
+            }
+
+            return Results.Accepted();
         });
         app.MapGet("/sonarr/api/v3/episodefile", (int seriesId) =>
             Results.Json(w.EpisodeFiles.Where(f => f.SeriesId == seriesId).Select(f => new { id = f.Id, seriesId = f.SeriesId, seasonNumber = f.Season, size = f.Size, relativePath = $"S{f.Season:00}/{f.Id}.mkv" })));

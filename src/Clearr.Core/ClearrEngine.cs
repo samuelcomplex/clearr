@@ -107,6 +107,7 @@ public sealed class ClearrEngine : IDisposable
                     show.ArrId = hit?.Id;
                     show.ArrKeep = hit != null && keepTag.Length > 0 && hit.TagLabels.Any(t => string.Equals(t, keepTag, StringComparison.OrdinalIgnoreCase));
                     show.ArrRootFolder = hit?.RootFolder;
+                    show.ArrTags = hit?.TagLabels ?? new();
                 }
             }
             catch (Exception ex) when (ex is ApiException or ArgumentException)
@@ -211,6 +212,9 @@ public sealed class ClearrEngine : IDisposable
 
         /// <summary>TMDB id, for removing it in Seerr.</summary>
         public int? Tmdb { get; init; }
+
+        /// <summary>Daily shows: the one episode this removes.</summary>
+        public int? EpisodeNumber { get; init; }
     }
 
     private static int? TmdbOf(Dictionary<string, string> ids) =>
@@ -395,7 +399,17 @@ public sealed class ClearrEngine : IDisposable
                     continue;
                 }
 
-                if (s.DeleteShows && sr.Eligible)
+                if (sr.Daily)
+                {
+                    if (viaSonarr)
+                    {
+                        work.AddRange(sr.ReadyEpisodes.Select(x => new Work("Episode", sr.Name, string.Format(System.Globalization.CultureInfo.InvariantCulture, "S{0:00}E{1:00}", x.Season, x.Number), x.Season, x.ReasonMsg!, sr.ArrId, show, null, null)
+                        {
+                            EpisodeNumber = x.Number,
+                        }));
+                    }
+                }
+                else if (s.DeleteShows && sr.Eligible)
                 {
                     work.Add(new Work("Show", sr.Name, null, null, sr.ReasonMsg!, viaSonarr ? sr.ArrId : null, show, null, viaSonarr ? null : new DirectTarget("Show", sr.ShowId, null, null)) { FinishedAt = LastFinished(sr.Users), Tmdb = TmdbOf(show.ProviderIds) });
                 }
@@ -465,6 +479,13 @@ public sealed class ClearrEngine : IDisposable
                 episodeFiles[id] = FetchAsync(id);
             }
 
+            // Daily shows: Sonarr's episode list, to find each episode's file.
+            var sonarrEpisodes = new Dictionary<int, Task<List<SonarrClient.SonarrEpisode>>>();
+            foreach (var id in work.Where(x => x.Kind == "Episode").Select(x => x.ArrId!.Value).Distinct())
+            {
+                sonarrEpisodes[id] = sonarr!.EpisodesAsync(id, ct);
+            }
+
             async Task<List<EpisodeFile>> FetchAsync(int seriesId)
             {
                 await gate.WaitAsync(ct);
@@ -508,6 +529,7 @@ public sealed class ClearrEngine : IDisposable
                 {
                     // ---- plan: what exactly would be removed, and how big is it?
                     List<EpisodeFile> files = new();
+                    List<int> episodeIdsToUnmonitor = new();
                     if (w.Direct != null)
                     {
                         entry.Bytes = _direct!.Measure(w.Direct);
@@ -522,6 +544,40 @@ public sealed class ClearrEngine : IDisposable
                         }
 
                         entry.Bytes = w.Movie.Size;
+                    }
+                    else if (w.Kind == "Episode")
+                    {
+                        var eps = await sonarrEpisodes[w.ArrId!.Value];
+                        var ep = eps.FirstOrDefault(e => e.Season == w.SeasonNumber && e.Number == w.EpisodeNumber);
+                        var fileId = ep?.FileId;
+                        var file = fileId is int fid ? (await episodeFiles[w.ArrId.Value]).FirstOrDefault(f => f.Id == fid) : null;
+                        if (ep == null || file == null)
+                        {
+                            Skip(entry, new Msg("outcome.noFilesSonarr"));
+                            result.Actions.Add(entry);
+                            continue;
+                        }
+
+                        // Safety: a file holding several episodes goes only when all of them are ready.
+                        var ready = work.Where(x => x.Kind == "Episode" && x.ArrId == w.ArrId).Select(x => (x.SeasonNumber, x.EpisodeNumber)).ToHashSet();
+                        var sharing = eps.Where(e => e.FileId == file.Id).ToList();
+                        if (sharing.Any(e => !ready.Contains((e.Season, e.Number))))
+                        {
+                            Skip(entry, new Msg("outcome.sharedFile"));
+                            result.Actions.Add(entry);
+                            continue;
+                        }
+
+                        if (sharing.Any(e => e.Number < (w.EpisodeNumber ?? 0) && e.Season == w.SeasonNumber))
+                        {
+                            Skip(entry, new Msg("outcome.sameFile"));
+                            result.Actions.Add(entry);
+                            continue;
+                        }
+
+                        files = new() { file };
+                        entry.Bytes = file.Size;
+                        episodeIdsToUnmonitor = sharing.Select(e => e.Id).ToList();
                     }
                     else
                     {
@@ -610,6 +666,12 @@ public sealed class ClearrEngine : IDisposable
                         await radarr.DeleteMovieFileAsync(w.Movie!.FileId!.Value, ct);
                         entry.Parts.Add(new Msg("outcome.movieDeleted"));
                     }
+                    else if (w.Kind == "Episode")
+                    {
+                        await sonarr!.UnmonitorEpisodesAsync(episodeIdsToUnmonitor, ct);
+                        await sonarr.DeleteEpisodeFileAsync(files[0].Id, ct);
+                        entry.Parts.Add(new Msg("outcome.episodeDeleted"));
+                    }
                     else
                     {
                         await sonarr!.UnmonitorAsync(w.ArrId!.Value, w.SeasonNumber, ct);
@@ -655,6 +717,7 @@ public sealed class ClearrEngine : IDisposable
             }
 
             // Let any file-list requests still in flight finish (their errors were reported per item above).
+            await Task.WhenAll(sonarrEpisodes.Values).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
             await Task.WhenAll(episodeFiles.Values).ContinueWith(_ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
             if (deletedAny && s.RefreshJellyfinAfterCleanup)
@@ -794,6 +857,7 @@ public static class SettingsRules
         s.MaxDeleteGbPerRun = Math.Max(0, s.MaxDeleteGbPerRun);
         s.FreeSpaceTargetGb = Math.Max(0, s.FreeSpaceTargetGb);
         s.KeepTag = (s.KeepTag ?? "").Trim();
+        s.DailyTag = (s.DailyTag ?? "").Trim();
         s.ExcludedUserIds ??= new();
         s.ExcludedRootFolders = (s.ExcludedRootFolders ?? new()).Select(RootFolders.Normalize).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var time in new[] { s.ShowsScheduleTime, s.MoviesScheduleTime })

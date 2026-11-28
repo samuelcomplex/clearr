@@ -160,6 +160,7 @@
             '<label>' + e('settings.freeSpace') + '<input name="freeSpaceTargetGb" type="number" min="0"><span class="cl-hint">' + e('settings.freeSpaceHint') + '</span></label>' +
             check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin') +
             '<label>' + e('settings.keepTag') + '<input name="keepTag"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
+            '<label>' + e('settings.dailyTag') + '<input name="dailyTag" placeholder="daily"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
             check('keepFavorites', 'settings.keepFavorites') +
             check('leavingSoonCollection', 'leaving.enable') +
             '<label>' + e('leaving.name') + '<input name="leavingSoonName"><span class="cl-hint">' + e('leaving.hint') + '</span></label>' +

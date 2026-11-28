@@ -151,6 +151,17 @@ public class SonarrClient : ArrClientBase
         await Api.PutAsync($"api/v3/series/{seriesId}", series, ct);
     }
 
+    public record SonarrEpisode(int Id, int Season, int Number, int? FileId);
+
+    public async Task<List<SonarrEpisode>> EpisodesAsync(int seriesId, CancellationToken ct) =>
+        (await Api.GetAsync($"api/v3/episode?seriesId={seriesId}", ct)).Arr()
+            .Select(e => new SonarrEpisode(e.Int("id")!.Value, e.Int("seasonNumber") ?? -1, e.Int("episodeNumber") ?? -1, e.Int("episodeFileId") is int f && f > 0 ? f : null))
+            .ToList();
+
+    /// <summary>Unmonitors single episodes (daily shows). The series and its seasons stay monitored.</summary>
+    public Task UnmonitorEpisodesAsync(IEnumerable<int> episodeIds, CancellationToken ct) =>
+        Api.PutAsync("api/v3/episode/monitor", new JsonObject { ["episodeIds"] = new JsonArray(episodeIds.Select(i => (JsonNode)i).ToArray()), ["monitored"] = false }, ct);
+
     public Task DeleteEpisodeFileAsync(int fileId, CancellationToken ct) => Api.DeleteAsync($"api/v3/episodefile/{fileId}", ct);
 }
 

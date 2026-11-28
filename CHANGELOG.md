@@ -51,6 +51,7 @@ The first public release.
 ### Keeping
 - Optional **Leaving soon** collection in Jellyfin with everything that will go once its grace period ends.
 - Favourites in Jellyfin are kept automatically (Keep favourites, on by default).
+- Daily shows: with a Sonarr tag of your choice, news and talk shows lose each episode once everyone who started it has seen it.
 - Optional free-space target: only clean up drives that are running low, longest-finished first, stopping once there's enough room.
 - Whole Sonarr/Radarr root folders (a Kids or Anime folder, say) can be kept from Settings.
 

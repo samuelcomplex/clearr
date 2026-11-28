@@ -276,5 +276,11 @@
   "outcome.seerrFailed": "couldn't remove it in Seerr: {error}",
   "leaving.enable": "Keep a Leaving soon collection in Jellyfin",
   "leaving.name": "Collection name",
-  "leaving.hint": "Shows, seasons and movies that will be removed once their grace period ends, so everyone sees them and can finish or keep them in time. Updated after every scheduled run, for kinds in Delete mode."
+  "leaving.hint": "Shows, seasons and movies that will be removed once their grace period ends, so everyone sees them and can finish or keep them in time. Updated after every scheduled run, for kinds in Delete mode.",
+  "settings.dailyTag": "Daily show tag (Sonarr)",
+  "settings.dailyTagHint": "Empty = off. Shows with this Sonarr tag (news, talk shows) are never removed by season; instead each episode goes once everyone who started it has watched it, after the grace period. The show stays monitored for new episodes.",
+  "reason.daily": "Daily show: watched episodes are removed one by one ({count} ready)",
+  "outcome.episodeDeleted": "episode file deleted in Sonarr; episode unmonitored",
+  "outcome.sharedFile": "Kept: its file also holds an episode that isn't finished",
+  "outcome.sameFile": "Removed with the earlier episode in the same file"
 }

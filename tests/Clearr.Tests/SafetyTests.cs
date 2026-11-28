@@ -253,6 +253,24 @@ internal static class SafetyTests
         Expect((await new Clearr.Clients.SeerrClient(new HttpClient(), badKey.Seerr).TestAsync(default).ContinueWith(t => t.IsFaulted)), "Seerr: Test fails with a wrong API key");
         await envs.StopAsync();
 
+        // Daily shows: watched episodes go one by one; the show and its seasons stay monitored.
+        var bdy = new WorldBuilder(seed: 11);
+        bdy.User("u1", "Anna");
+        bdy.User("u2", "Bjorn");
+        var news = bdy.Show("Evening News", "Continuing", new[] { 4 }, inSonarr: true, gbPerFile: 1, sonarrTags: new[] { "daily" });
+        bdy.Watch("u1", news.Episodes.Where(e => e.Number <= 2), 30);
+        bdy.Watch("u2", news.Episodes.Where(e => e.Number == 1), 30);
+        bdy.Partial("u2", news.Episodes.Single(e => e.Number == 2), 0);
+        bdy.Watch("u1", news.Episodes.Where(e => e.Number == 4), 1);
+        var envy = await Env.StartAsync(bdy.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, DailyTag = "Daily", GraceDays = 7 });
+        var (_, dailyReport, _, _) = await envy.Engine.BuildAsync(default);
+        var dr = dailyReport.Shows.Single();
+        Expect(dr.Daily && !dr.Eligible && dr.Seasons.All(x => !x.Eligible) && dr.ReadyEpisodes.Select(x => x.Number).SequenceEqual(new[] { 1 }), "Daily show: only the episode everyone who started has finished (and whose grace is over) is ready");
+        await envy.Engine.CleanupAsync(false, true, default);
+        var newsFiles = bdy.World.EpisodeFiles.Where(f => f.SeriesId == news.SonarrId).Select(f => bdy.World.FileEpisode[f.Id]).OrderBy(x => x).ToList();
+        Expect(newsFiles.SequenceEqual(new[] { 2, 3, 4 }) && !bdy.World.Log.Any(l => l.StartsWith("PUT series", StringComparison.Ordinal)) && bdy.World.Log.Any(l => l.StartsWith("PUT episodemonitor", StringComparison.Ordinal)), "Daily show: episode 1's file is deleted and only that episode unmonitored; the series stays monitored");
+        await envy.StopAsync();
+
         // Leaving soon: what waits for its grace period (or the size limit) is in the collection; removed and kept items aren't.
         var bl = new WorldBuilder(seed: 10);
         bl.User("u1", "Anna");
@@ -309,8 +327,10 @@ internal static class SafetyTests
             for (var i = 0; i < rnd.Next(1, 6); i++)
             {
                 var eps = Enumerable.Range(0, rnd.Next(1, 4)).Select(_ => rnd.Next(1, 5)).ToArray();
+                var sonarrTag = rnd.Next(7) == 0 ? "keep" : null;
+                var daily = rootRnd.Next(4) == 0;
                 shows.Add(b.Show("Show" + i, rnd.Next(3) == 0 ? "Continuing" : "Ended", eps, inSonarr: rnd.Next(5) > 0, gbPerFile: rnd.Next(1, 5),
-                    extraFile: rnd.Next(7) == 0, sonarrTags: rnd.Next(7) == 0 ? new[] { "keep" } : null, jellyfinTags: rnd.Next(10) == 0 ? new[] { "Keep" } : null,
+                    extraFile: rnd.Next(7) == 0, sonarrTags: new[] { sonarrTag, daily ? "Daily" : null }.OfType<string>().ToArray(), jellyfinTags: rnd.Next(10) == 0 ? new[] { "Keep" } : null,
                     root: rootRnd.Next(4) == 0 ? "/kids/" : "/tv/"));
             }
 
@@ -369,6 +389,7 @@ internal static class SafetyTests
                 ExcludedUserIds = users.Where(_ => rnd.Next(5) == 0).ToList(),
                 KeepFavorites = rnd.Next(3) > 0,
                 FreeSpaceTargetGb = rootRnd.Next(6) == 0 ? 600 : 0, // the fake drive has 500 GB free: a target above it means "clean as usual, oldest first"
+                DailyTag = rootRnd.Next(2) == 0 ? "daily" : "",
                 ExcludedRootFolders = rootRnd.Next(8) switch { 0 or 1 => new() { "/KIDS", "/kids-movies/" }, 2 => new() { "/tv" }, _ => new() },
             };
             var dryRun = rnd.Next(5) == 0;
@@ -392,7 +413,7 @@ internal static class SafetyTests
             var realMovies = !dryRun && scope.HasFlag(CleanupScope.Movies) && settings.MoviesMode == CleanupMode.Delete;
 
             // Each kind may only be touched when its own mode is Delete and the run covers it.
-            if (!realShows && (log.Any(l => l.StartsWith("PUT series", StringComparison.Ordinal) || l.StartsWith("DELETE episodefile", StringComparison.Ordinal)) || b.World.EpisodeFiles.Count != filesBefore.Count))
+            if (!realShows && (log.Any(l => l.StartsWith("PUT series", StringComparison.Ordinal) || l.StartsWith("PUT episodemonitor", StringComparison.Ordinal) || l.StartsWith("DELETE episodefile", StringComparison.Ordinal)) || b.World.EpisodeFiles.Count != filesBefore.Count))
             {
                 violations.Add($"{tag}: changed shows without being allowed to");
             }
@@ -416,6 +437,22 @@ internal static class SafetyTests
             foreach (var f in gone)
             {
                 var show = shows.Single(s => s.SonarrId == f.SeriesId);
+                if (oracle.Daily(show))
+                {
+                    var number = b.World.FileEpisode[f.Id];
+                    if (!oracle.EpisodeAllowed(show, f.Season, number))
+                    {
+                        violations.Add($"{tag}: deleted daily show {show.Name} S{f.Season}E{number} that the rules don't allow");
+                    }
+
+                    if (log.IndexOf($"PUT episodemonitor {f.SeriesId * 100000 + f.Season * 1000 + number}") is var mon && (mon < 0 || mon > log.IndexOf($"DELETE episodefile {f.Id}")))
+                    {
+                        violations.Add($"{tag}: deleted daily show {show.Name} S{f.Season}E{number} before unmonitoring the episode");
+                    }
+
+                    continue;
+                }
+
                 var asShow = settings.DeleteShows && oracle.ShowAllowed(show);
                 var asSeason = settings.DeleteSeasons && oracle.SeasonAllowed(show, f.Season);
                 if (!asShow && !asSeason)
@@ -437,6 +474,11 @@ internal static class SafetyTests
             {
                 var fid = int.Parse(del.Split(' ')[2]);
                 var series = filesBefore.Single(f => f.Id == fid).SeriesId;
+                if (oracle.Daily(shows.Single(s => s.SonarrId == series)))
+                {
+                    continue; // checked per episode above
+                }
+
                 if (log.IndexOf($"PUT series {series}") is var put && (put < 0 || put > log.IndexOf(del)))
                 {
                     violations.Add($"{tag}: deleted a file of series {series} before unmonitoring it");
@@ -496,8 +538,29 @@ internal static class SafetyTests
 
         private bool ShowKept(WorldBuilder.ShowRef show) => _kept.Contains(show.Id) || TagKept(show.JellyfinTags) || TagKept(show.SonarrTags) || Favourite(show.Id) || RootKept(show.Root);
 
+        public bool Daily(WorldBuilder.ShowRef show) =>
+            _s.DailyTag.Length > 0 && show.SonarrId != null && show.SonarrTags.Any(t => string.Equals(t, _s.DailyTag, StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>Daily shows: one episode, when its show and season aren't kept and everyone who started it is done.</summary>
+        public bool EpisodeAllowed(WorldBuilder.ShowRef show, int season, int number)
+        {
+            var seasonId = show.Seasons.SingleOrDefault(x => x.Number == season).Id;
+            var ep = show.Episodes.SingleOrDefault(e => e.Season == season && e.Number == number);
+            if (!Daily(show) || ep == null || seasonId == null || ShowKept(show) || _kept.Contains(seasonId) || Favourite(seasonId))
+            {
+                return false;
+            }
+
+            return Done(new List<string> { ep.Id });
+        }
+
         public bool SeasonAllowed(WorldBuilder.ShowRef show, int season)
         {
+            if (Daily(show))
+            {
+                return false;
+            }
+
             var maxSeason = show.Seasons.Max(x => x.Number);
             var seasonId = show.Seasons.Single(x => x.Number == season).Id;
             if (ShowKept(show) || _kept.Contains(seasonId) || Favourite(seasonId))
@@ -515,6 +578,11 @@ internal static class SafetyTests
 
         public bool ShowAllowed(WorldBuilder.ShowRef show)
         {
+            if (Daily(show))
+            {
+                return false;
+            }
+
             if (ShowKept(show) || show.Seasons.Any(x => _kept.Contains(x.Id) || Favourite(x.Id)))
             {
                 return false;
@@ -716,6 +784,7 @@ internal static class SafetyTests
                     for (var e = 0; e < count; e++)
                     {
                         World.EpisodeFiles.Add((++_fileId, sid.Value, s, gbPerFile * GB));
+                        World.FileEpisode[_fileId] = e + 1;
                     }
                 }
             }

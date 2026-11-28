@@ -241,6 +241,19 @@ Expect(!Mon(1) && Mon(2) && series!["monitored"]!.GetValue<bool>(), "Sonarr: sea
 var rm = await radarr.GetFromJsonAsync<JsonObject>($"api/v3/movie/{movieId}");
 Expect(!rm!["monitored"]!.GetValue<bool>(), "Radarr: movie unmonitored");
 
+// Daily shows use Sonarr's episode list and per-episode unmonitoring.
+var sc = new Clearr.Clients.SonarrClient(new HttpClient(), new ConnectionSettings { Url = sonarrUrl, ApiKey = sonarrKey });
+var sEps = await sc.EpisodesAsync(seriesId, default);
+var s2e = sEps.FirstOrDefault(e => e.Season == 2 && e.FileId != null);
+Expect(s2e != null, "Sonarr episode list: season 2's episode has its file id");
+if (s2e != null)
+{
+    await sc.UnmonitorEpisodesAsync(new[] { s2e.Id }, default);
+    var ep = await sonarr.GetFromJsonAsync<JsonObject>($"api/v3/episode/{s2e.Id}");
+    var after2 = await sonarr.GetFromJsonAsync<JsonObject>($"api/v3/series/{seriesId}");
+    Expect(!ep!["monitored"]!.GetValue<bool>() && after2!["seasons"]!.AsArray().First(x => x!["seasonNumber"]!.GetValue<int>() == 2)!["monitored"]!.GetValue<bool>(), "Sonarr: one episode unmonitored, its season still monitored");
+}
+
 Console.WriteLine(fails == 0 ? "\nALL PASSED" : $"\n{fails} FAILED");
 return fails == 0 ? 0 : 1;
 

@@ -36,6 +36,7 @@ public class ShowInfo
     public int? ArrId { get; set; }
     public bool ArrKeep { get; set; }
     public string? ArrRootFolder { get; set; }
+    public List<string> ArrTags { get; set; } = new();
 }
 
 public class MovieInfo
@@ -150,6 +151,20 @@ public class ShowReport
     public string Reason { get; set; } = "";
 
     /// <summary>The reason as a translatable message (Reason is its English text).</summary>
+    public Msg? ReasonMsg { get; set; }
+
+    /// <summary>A daily show (Sonarr tag): removed episode by episode instead of by season.</summary>
+    public bool Daily { get; set; }
+
+    /// <summary>Daily shows only: episodes that are ready to go.</summary>
+    public List<EpisodeReport> ReadyEpisodes { get; set; } = new();
+}
+
+public class EpisodeReport
+{
+    public string EpisodeId { get; set; } = "";
+    public int Season { get; set; }
+    public int Number { get; set; }
     public Msg? ReasonMsg { get; set; }
 }
 
