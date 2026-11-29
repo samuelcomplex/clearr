@@ -23,8 +23,8 @@ const answers = {
     { date: "2026-11-25T04:00:00Z", action: "WouldDelete", kind: "Season", title: "Show", seasonName: "Season 1", bytes: 3221225472, detail: "Finished by Anna", parts: [{ code: "reason.ready", args: { names: "Anna" } }] },
     { date: "2026-11-20T04:00:00Z", action: "Deleted", kind: "Movie", title: "Old entry", bytes: 1073741824, detail: "From before translations" },
   ],
-  settings: { settings: { showsMode: "DryRun", moviesMode: "Delete", language: "", sonarr: { url: "", apiKey: "" }, radarr: { url: "", apiKey: "" }, jellyfin: { url: "", apiKey: "" }, https: { enabled: false, port: 8586 }, excludedUserIds: [], excludedRootFolders: ["/KIDS"], notifications: { ntfyUrl: "" }, debugLogging: true }, hasPassword: false, apiKey: "k" },
-  users: [{ id: "u1", name: "Anna" }],
+  settings: { settings: { showsMode: "DryRun", moviesMode: "Delete", language: "", sonarr: { url: "", apiKey: "" }, radarr: { url: "", apiKey: "" }, jellyfin: { url: "", apiKey: "" }, https: { enabled: false, port: 8586 }, excludedUserIds: ["x3", "gone"], excludedRootFolders: ["/KIDS"], notifications: { ntfyUrl: "" }, debugLogging: true }, hasPassword: false, apiKey: "k" },
+  users: [{ id: "u1", name: "Anna" }, ...Array.from({ length: 24 }, (_, i) => ({ id: "x" + i, name: "Guest " + String(i).padStart(2, "0") }))],
   rootfolders: { sonarr: ["/tv/", "/kids/"], radarr: ["/movies"] },
   "logs?lines=1000": { files: [{ name: "clearr.txt", size: 2048 }], lines: ["2026-11-26 10:00:00.000|Warn|Engine|Sonarr <script>bad()</script> slow", "   at Something.Trace()"] },
 };
@@ -46,7 +46,8 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   w.addEventListener("error", (e) => errors.push(e.message));
   w.eval(ui);
   const calls = [];
-  const api = (path) => { calls.push(path); return path in answers ? Promise.resolve(JSON.parse(JSON.stringify(answers[path]))) : Promise.reject(new Error("unexpected " + path)); };
+  const bodies = {};
+  const api = (path, method, body) => { calls.push(path); if (body !== undefined) bodies[path] = body; return path in answers ? Promise.resolve(JSON.parse(JSON.stringify(answers[path]))) : Promise.reject(new Error("unexpected " + path)); };
   const root = w.document.getElementById("root");
   const mounted = w.ClearrUI.mount(root, { host, api, language: jf || undefined });
   await mounted.ready;
@@ -67,6 +68,15 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   check(seen.shows.deleteHidden && !seen.movies.deleteHidden && seen.shows.text.includes(L["modeFor.shows"].replace("{mode}", L["modeName.DryRun"])) && seen.movies.text.includes(L["modeFor.movies"].replace("{mode}", L["modeName.Delete"])), `${tag}: each page follows its own mode (shows Dry run: no delete button; movies Delete: button shown)`);
   check(text.includes(L["nav.settings"]) && !(expect === "sv" && text.includes("Remove finished seasons")) && !(expect === "en" && text.includes("Ta bort färdigsedda säsonger")), `${tag}: page text is in the right language`);
   check(text.includes(L["stats.total"].replace("{count}", "1").replace("{size}", "1.0 GB")) && text.includes(L["stats.droppedBy"].replace("{count}", "1")) && text.includes("Movie (2020)"), `${tag}: statistics on the History page (total freed, most dropped)`);
+  const pick = root.querySelector('[data-el="addIgnored"]');
+  const listed = [...root.querySelectorAll(".cl-ignored li")].map((li) => li.querySelector("span").textContent);
+  const ok1 = pick && pick.options.length === 25 && listed.length === 2 && listed[0] === "Guest 03" && listed[1].includes("gone");
+  pick.value = "u1"; pick.dispatchEvent(new w.Event("change"));
+  root.querySelector('.cl-unignore[data-id="gone"]').click();
+  root.querySelector('[data-page="settings"] form').dispatchEvent(new w.Event("submit", { cancelable: true }));
+  await new Promise((r) => setTimeout(r, 20));
+  const saved = bodies.settings && bodies.settings.settings.excludedUserIds;
+  check(ok1 && saved && saved.join() === "x3,u1", `${tag}: ignored users: listed with remove buttons, added from a drop-down, saved`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);
   if (host === "app") {
     check(root.querySelector('[data-page="logs"]') && text.includes("Sonarr <script>bad()</script> slow") && root.querySelector("script") === null, "app: Logs page shows lines as text");

@@ -143,9 +143,8 @@
   "settings.sampledHint": "More than that is \"Stalled\". \"Mid-episode\" is added if they stopped partway through.",
   "settings.abandonedBlock": "Dropped-off viewers still hold back cleanup",
   "settings.users": "Users",
-  "settings.usersHint": "Ticked users are ignored completely (for example a test or kids account).",
+  "settings.usersHint": "Ignored users are left out completely (for example a test or kids account).",
   "settings.loadingUsers": "Loading users…",
-  "settings.ignoreUser": "Ignore {name}",
   "settings.noUsers": "Connect Jellyfin to see users.",
   "settings.general": "General",
   "settings.language": "Language",
@@ -283,5 +282,11 @@
   "outcome.episodeDeleted": "episode file deleted in Sonarr; episode unmonitored",
   "outcome.sharedFile": "Kept: its file also holds an episode that isn't finished",
   "outcome.sameFile": "Removed with the earlier episode in the same file",
-  "keptBy.arrTagNamed": "{app} tag “{tag}”"
+  "keptBy.arrTagNamed": "{app} tag “{tag}”",
+  "settings.addIgnored": "Ignore a user",
+  "settings.pickUser": "Choose a user…",
+  "settings.unignore": "Stop ignoring",
+  "settings.unignoreTitle": "Count {name} again",
+  "settings.noneIgnored": "Nobody is ignored.",
+  "settings.unknownUser": "Unknown user ({id})"
 }

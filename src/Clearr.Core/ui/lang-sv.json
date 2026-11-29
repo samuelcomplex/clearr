@@ -143,9 +143,8 @@
   "settings.sampledHint": "Fler än så är \"Fastnat\". \"Mitt i avsnitt\" läggs till om man slutade mitt i.",
   "settings.abandonedBlock": "Tittare som slutat håller fortfarande tillbaka rensningen",
   "settings.users": "Användare",
-  "settings.usersHint": "Markerade användare ignoreras helt (till exempel ett test- eller barnkonto).",
+  "settings.usersHint": "Ignorerade användare räknas inte alls (till exempel ett test- eller barnkonto).",
   "settings.loadingUsers": "Laddar användare…",
-  "settings.ignoreUser": "Ignorera {name}",
   "settings.noUsers": "Anslut Jellyfin för att se användare.",
   "settings.general": "Allmänt",
   "settings.language": "Språk",
@@ -283,5 +282,11 @@
   "outcome.episodeDeleted": "avsnittsfilen raderad i Sonarr; avsnittet bevakas inte längre",
   "outcome.sharedFile": "Behålls: filen innehåller också ett avsnitt som inte är färdigsett",
   "outcome.sameFile": "Togs bort med det tidigare avsnittet i samma fil",
-  "keptBy.arrTagNamed": "{app}-taggen ”{tag}”"
+  "keptBy.arrTagNamed": "{app}-taggen ”{tag}”",
+  "settings.addIgnored": "Ignorera en användare",
+  "settings.pickUser": "Välj en användare…",
+  "settings.unignore": "Sluta ignorera",
+  "settings.unignoreTitle": "Räkna med {name} igen",
+  "settings.noneIgnored": "Ingen ignoreras.",
+  "settings.unknownUser": "Okänd användare ({id})"
 }

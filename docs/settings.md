@@ -65,7 +65,7 @@ Nothing is ever removed unless that kind's mode is **Delete**, and the mode is c
 
 ## Users
 
-Tick **Ignore** for accounts that shouldn't count, such as a shared living-room account or a guest. Ignored users never hold anything back, and their watching doesn't make anything eligible either.
+Pick accounts that shouldn't count, such as a shared living-room account or a guest, under **Ignore a user**, then **Save**. Ignored users are listed with a **Stop ignoring** button. Ignored users never hold anything back, and their watching doesn't make anything eligible either.
 
 ## General
 

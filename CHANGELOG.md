@@ -49,6 +49,7 @@ The first public release.
 - `/api/summary` for a Home Assistant REST sensor: removals and space freed in the last 30 days, totals, modes and next runs.
 
 ### Keeping
+- Ignored users are picked from a drop-down and listed with a remove button, so long user lists stay manageable.
 - Several Keep tags, separated by commas (`keep, 4k`).
 - Optional **Leaving soon** collection in Jellyfin with everything that will go once its grace period ends.
 - Favourites in Jellyfin are kept automatically (Keep favourites, on by default).

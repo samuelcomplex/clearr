@@ -218,7 +218,7 @@
     function mount(root, opts) {
         var host = opts.host || 'app';
         var api = opts.api;
-        var state = { status: null, report: null, page: 'shows', open: {}, settings: null };
+        var state = { status: null, report: null, page: 'shows', open: {}, settings: null, users: [], excluded: [] };
         root.classList.add('clearr');
         root.setAttribute('data-host', host);
         var el = function (name) { return root.querySelector('[data-el="' + name + '"]'); };
@@ -542,7 +542,7 @@
                     var v = f.type === 'checkbox' ? f.checked : f.type === 'number' ? (parseInt(f.value, 10) || 0) : f.value.trim();
                     setPath(s, f.name, v);
                 });
-                s.excludedUserIds = all('.cl-exclude:checked').map(function (x) { return x.value; });
+                s.excludedUserIds = (state.excluded || []).slice();
                 s.excludedRootFolders = all('.cl-root:checked').map(function (x) { return x.value; });
                 var body = { settings: s };
                 if (host === 'app') { body.newPassword = el('newPassword').value; body.clearPassword = el('clearPassword').checked; }
@@ -667,13 +667,49 @@
             }).catch(function (err) { el('roots').innerHTML = '<span class="cl-error">' + esc(err.message) + '</span>'; });
         }
 
+        // Ignored users: a list with a remove button each, and a drop-down to add one (works for any number of users).
         function loadUsers(excluded) {
+            state.excluded = excluded.slice();
             el('users').innerHTML = '<span class="cl-muted cl-small">' + e('settings.loadingUsers') + '</span>';
             api('users').then(function (users) {
-                el('users').innerHTML = users.length ? users.map(function (u) {
-                    return '<label class="cl-check"><input type="checkbox" class="cl-exclude" value="' + esc(u.id) + '"' + (excluded.indexOf(u.id) >= 0 ? ' checked' : '') + '> ' + e('settings.ignoreUser', { name: u.name }) + '</label>';
-                }).join('') : '<span class="cl-muted cl-small">' + e('settings.noUsers') + '</span>';
-            }).catch(function (err) { el('users').innerHTML = '<span class="cl-error">' + esc(err.message) + '</span>'; });
+                state.users = users.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+                renderUsers();
+            }).catch(function (err) {
+                state.users = [];
+                renderUsers();
+                el('users').insertAdjacentHTML('beforeend', '<span class="cl-error">' + esc(err.message) + '</span>');
+            });
+        }
+
+        function renderUsers() {
+            var nameOf = function (id) { var u = state.users.filter(function (x) { return x.id === id; })[0]; return u ? u.name : t('settings.unknownUser', { id: id }); };
+            var others = state.users.filter(function (u) { return state.excluded.indexOf(u.id) < 0; });
+            el('users').innerHTML =
+                (state.excluded.length
+                    ? '<ul class="cl-ignored">' + state.excluded.map(function (id) {
+                        return '<li><span>' + esc(nameOf(id)) + '</span> <button type="button" class="cl-btn cl-small cl-unignore" data-id="' + esc(id) + '" title="' + e('settings.unignoreTitle', { name: nameOf(id) }) + '">' + e('settings.unignore') + '</button></li>';
+                    }).join('') + '</ul>'
+                    : '<p class="cl-muted cl-small">' + e('settings.noneIgnored') + '</p>') +
+                (state.users.length
+                    ? '<label>' + e('settings.addIgnored') + '<select data-el="addIgnored"><option value="">' + e('settings.pickUser') + '</option>' +
+                        others.map(function (u) { return '<option value="' + esc(u.id) + '">' + esc(u.name) + '</option>'; }).join('') + '</select></label>'
+                    : '<span class="cl-muted cl-small">' + e('settings.noUsers') + '</span>');
+            all('.cl-unignore').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var id = b.getAttribute('data-id');
+                    state.excluded = state.excluded.filter(function (x) { return x !== id; });
+                    renderUsers();
+                });
+            });
+            var pick = el('addIgnored');
+            if (pick) {
+                pick.addEventListener('change', function () {
+                    if (pick.value && state.excluded.indexOf(pick.value) < 0) state.excluded.push(pick.value);
+                    renderUsers();
+                    var again = el('addIgnored');
+                    if (again) again.focus();
+                });
+            }
         }
 
         function renderHttps() {
