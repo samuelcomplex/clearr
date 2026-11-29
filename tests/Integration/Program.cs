@@ -1,5 +1,5 @@
 // End-to-end check against REAL Jellyfin, Sonarr and Radarr containers sharing a media folder.
-// Started by .github/workflows/compatibility.yml. Env: JELLYFIN_URL, SONARR_URL, SONARR_API_KEY, RADARR_URL, RADARR_API_KEY, MEDIA_DIR.
+// Started by .github/workflows/compatibility.yml. Env: JELLYFIN_URL, SONARR_URL, SONARR_API_KEY, RADARR_URL, RADARR_API_KEY, MEDIA_DIR; optional SEERR_URL, SEERR_JELLYFIN_HOST.
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
@@ -177,6 +177,46 @@ await Poll("Radarr to import the movie file", async () =>
     return m!["hasFile"]!.GetValue<bool>() ? m : null;
 }, 120);
 
+// ------------------------------------------------------------------ Seerr (optional: SEERR_URL, SEERR_JELLYFIN_HOST)
+var seerrUrl = Environment.GetEnvironmentVariable("SEERR_URL");
+string? seerrKey = null;
+HttpClient? seerr = null;
+if (!string.IsNullOrEmpty(seerrUrl))
+{
+    var cookies = new System.Net.CookieContainer();
+    seerr = new HttpClient(new HttpClientHandler { CookieContainer = cookies }) { BaseAddress = new Uri(seerrUrl.TrimEnd('/') + "/") };
+    var status = await Poll("Seerr to start", async () => { var r = await seerr.GetAsync("api/v1/status"); return r.IsSuccessStatusCode ? await r.Content.ReadFromJsonAsync<JsonObject>() : null; });
+    Console.WriteLine("Seerr " + status["version"]);
+
+    // First-run setup: sign in with the Jellyfin admin (this connects Seerr to Jellyfin), pick the libraries, scan, finish.
+    var jfHost = Environment.GetEnvironmentVariable("SEERR_JELLYFIN_HOST") ?? "host.docker.internal";
+    var login = await seerr.PostAsJsonAsync("api/v1/auth/jellyfin", new { username = "anna", password = "ci-pass-1", hostname = jfHost, port = 8096, useSsl = false, urlBase = "", email = "anna@example.com", serverType = 2 });
+    if (!login.IsSuccessStatusCode)
+    {
+        Console.WriteLine("  Seerr login (new form) said " + (int)login.StatusCode + ": " + await login.Content.ReadAsStringAsync());
+        login = await seerr.PostAsJsonAsync("api/v1/auth/jellyfin", new { username = "anna", password = "ci-pass-1", hostname = $"http://{jfHost}:8096", email = "anna@example.com" });
+    }
+
+    Expect(login.IsSuccessStatusCode, "Seerr: set up with the Jellyfin admin (" + (int)login.StatusCode + ")");
+    var libs = await Poll("Seerr to list Jellyfin libraries", async () =>
+    {
+        var l = await seerr.GetFromJsonAsync<JsonArray>("api/v1/settings/jellyfin/library?sync=true");
+        return l is { Count: > 0 } ? l : null;
+    }, 60);
+    var libIds = string.Join(",", libs.Select(x => x!["id"]!.GetValue<string>()));
+    (await seerr.GetAsync($"api/v1/settings/jellyfin/library?enable={libIds}")).EnsureSuccessStatusCode();
+    (await seerr.PostAsJsonAsync("api/v1/settings/jellyfin/sync", new { start = true })).EnsureSuccessStatusCode();
+    await Poll("Seerr to see The Matrix as available", async () =>
+    {
+        var m = await seerr.GetFromJsonAsync<JsonObject>("api/v1/movie/603");
+        return m?["mediaInfo"]?["id"] != null ? m : null;
+    }, 240);
+    await seerr.PostAsync("api/v1/settings/initialize", null);
+    seerrKey = (await seerr.GetFromJsonAsync<JsonObject>("api/v1/settings/main"))!["apiKey"]!.GetValue<string>();
+    var seerrTest = await new Clearr.Clients.SeerrClient(new HttpClient(), new ConnectionSettings { Url = seerrUrl, ApiKey = seerrKey }).TestAsync(default);
+    Expect(seerrTest.StartsWith("Connected to Seerr", StringComparison.Ordinal), "Seerr: Clearr's Test works with the API key (" + seerrTest + ")");
+}
+
 // ------------------------------------------------------------------ Clearr
 var dir = Path.Combine(Path.GetTempPath(), "clearr-it");
 var paths = new ConfigPaths(dir);
@@ -186,6 +226,7 @@ settings.Save(new ClearrSettings
     Jellyfin = new() { Url = jfUrl, ApiKey = jfKey },
     Sonarr = new() { Url = sonarrUrl, ApiKey = sonarrKey },
     Radarr = new() { Url = radarrUrl, ApiKey = radarrKey },
+    Seerr = seerrKey != null ? new() { Url = seerrUrl!, ApiKey = seerrKey } : new(),
     GraceDays = 0,
     MaxDeleteGbPerRun = 0,
 });
@@ -248,6 +289,14 @@ bool Mon(int n) => series!["seasons"]!.AsArray().First(x => x!["seasonNumber"]!.
 Expect(!Mon(1) && Mon(2) && series!["monitored"]!.GetValue<bool>(), "Sonarr: season 1 unmonitored, season 2 and the show still monitored");
 var rm = await radarr.GetFromJsonAsync<JsonObject>($"api/v3/movie/{movieId}");
 Expect(!rm!["monitored"]!.GetValue<bool>(), "Radarr: movie unmonitored");
+
+if (seerr != null)
+{
+    var mAction = real.Actions.FirstOrDefault(a => a.Kind == "Movie");
+    var afterSeerr = await seerr.GetFromJsonAsync<JsonObject>("api/v1/movie/603");
+    Expect(mAction?.Parts.Any(p => p.Code == "outcome.seerrRemoved") == true && afterSeerr?["mediaInfo"]?["id"] == null, "Seerr: the removed movie is removed in Seerr too: " + mAction?.Detail);
+    Expect(real.Actions.Where(a => a.Kind == "Season").All(a => a.Parts.All(p => !p.Code.StartsWith("outcome.seerr", StringComparison.Ordinal))), "Seerr: removing a season leaves Seerr alone");
+}
 
 // Daily shows use Sonarr's episode list and per-episode unmonitoring.
 var sc = new Clearr.Clients.SonarrClient(new HttpClient(), new ConnectionSettings { Url = sonarrUrl, ApiKey = sonarrKey });
