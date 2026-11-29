@@ -205,14 +205,22 @@ Expect(movie?.Eligible == true, "Movie finished → eligible: " + movie?.Reason)
 // Leaving soon collection against the real Jellyfin Collections API (before anything is deleted).
 var jfSource = new JellyfinApiSource(new Factory(), settings.Get);
 var leavingIds = new[] { show!.Seasons.First(x => x.Number == 1).SeasonId, movie!.MovieId };
-var (boxAdded, _) = await jfSource.SyncCollectionAsync("Leaving soon", leavingIds, default);
+var (boxAdded, _, boxMissing) = await jfSource.SyncCollectionAsync("Leaving soon", leavingIds, default);
 var boxsets = await jf.GetFromJsonAsync<JsonObject>("Items?Recursive=true&IncludeItemTypes=BoxSet");
 var boxId = boxsets!["Items"]!.AsArray().FirstOrDefault(x => x!["Name"]?.GetValue<string>() == "Leaving soon")?["Id"]?.GetValue<string>();
 var members = boxId == null ? new List<string>() : (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
-Expect(boxAdded == 2 && members.Count == 2 && leavingIds.All(i => members.Contains(i, StringComparer.OrdinalIgnoreCase)), "Leaving soon: collection created in Jellyfin with a season and a movie");
-var (_, removedFromBox) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+Console.WriteLine($"  collection: added {boxAdded}, not taken: {string.Join(",", boxMissing)}");
+// Some Jellyfin builds don't take seasons; Clearr then lists the show (tested with the fake). That must be reported, not hidden.
+var seasonRefused = boxMissing.Count == 1 && boxMissing.Contains(leavingIds[0]) && boxAdded == 1 && members.Count == 1;
+if (seasonRefused)
+{
+    Console.WriteLine("  NOTE: this Jellyfin doesn't put seasons in collections; Clearr lists the show instead");
+}
+
+Expect((boxAdded == 2 && members.Count == 2 && leavingIds.All(i => members.Contains(i, StringComparer.OrdinalIgnoreCase))) || seasonRefused, "Leaving soon: collection created in Jellyfin with a season and a movie (or the season reported as not taken)");
+var (_, removedFromBox, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
 var after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
-var (again, againRemoved) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
+var (again, againRemoved, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
 Console.WriteLine($"  collection: removed {removedFromBox}, then {after.Count} left ({string.Join(",", after)}; movie {movie.MovieId}), second sync +{again} -{againRemoved}");
 var boxCount = (await jf.GetFromJsonAsync<JsonObject>("Items?Recursive=true&IncludeItemTypes=BoxSet"))!["Items"]!.AsArray().Count(x => x!["Name"]?.GetValue<string>() == "Leaving soon");
 Expect(removedFromBox == 1 && after.Count == 1 && again == 0 && boxCount == 1, "Leaving soon: items leave the collection, a second sync changes nothing, and there's one collection");

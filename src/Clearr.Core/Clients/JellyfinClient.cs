@@ -35,7 +35,7 @@ public class JellyfinClient
     }
 
     /// <summary>Makes a collection (BoxSet) hold exactly these items; created when it doesn't exist yet.</summary>
-    public async Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct)
+    public async Task<(int Added, int Removed, IReadOnlyCollection<string> NotAdded)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct)
     {
         // Collections are only listed for a user, so look as an administrator. All of them, matched by name:
         // Jellyfin's search doesn't find a collection it has only just created.
@@ -54,15 +54,16 @@ public class JellyfinClient
         {
             if (wanted.Count == 0)
             {
-                return (0, 0);
+                return (0, 0, Array.Empty<string>());
             }
 
             var created = await _api.PostAsync("Collections?Name=" + Uri.EscapeDataString(name), null, ct);
             id = created.Str("Id") ?? throw new ApiException("Jellyfin didn't return the new collection");
         }
 
-        var members = (await _api.GetAsync($"Items?ParentId={id}&Recursive=false&CollapseBoxSetItems=false{asUser}", ct))?["Items"].Arr()
+        async Task<HashSet<string>> Members() => (await _api.GetAsync($"Items?ParentId={id}&Recursive=false&CollapseBoxSetItems=false{asUser}", ct))?["Items"].Arr()
             .Select(i => i.Str("Id")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new();
+        var members = await Members();
         var add = wanted.Where(x => !members.Contains(x)).ToList();
         var remove = members.Where(x => !wanted.Contains(x)).ToList();
         foreach (var batch in add.Chunk(40))
@@ -75,7 +76,14 @@ public class JellyfinClient
             await _api.DeleteAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", ct);
         }
 
-        return (add.Count, remove.Count);
+        if (add.Count == 0)
+        {
+            return (0, remove.Count, Array.Empty<string>());
+        }
+
+        var now = await Members();
+        var notAdded = add.Where(x => !now.Contains(x)).ToList();
+        return (add.Count - notAdded.Count, remove.Count, notAdded);
     }
 
     public Task RefreshLibraryAsync(CancellationToken ct) => _api.PostAsync("Library/Refresh", null, ct);

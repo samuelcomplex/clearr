@@ -305,5 +305,6 @@
   "scope.all": "shows and movies",
   "notify.language": "Language of the messages",
   "notify.languageAutoApp": "Same as Clearr's language",
-  "notify.languageAutoPlugin": "Jellyfin server's display language"
+  "notify.languageAutoPlugin": "Jellyfin server's display language",
+  "problem.leavingSoonNotAdded": "Jellyfin didn't add {count} items to the Leaving soon collection"
 }

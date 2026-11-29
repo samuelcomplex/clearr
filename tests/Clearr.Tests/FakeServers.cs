@@ -46,6 +46,9 @@ public class FakeWorld
     /// <summary>Sonarr episode number of each episode file (the k-th file of a season is episode k).</summary>
     public Dictionary<int, int> FileEpisode { get; } = new();
 
+    /// <summary>Like some Jellyfin builds: collections don't take seasons.</summary>
+    public bool CollectionsRefuseSeasons { get; set; }
+
     /// <summary>Jellyfin collections: id → (name, member ids).</summary>
     public Dictionary<string, (string Name, HashSet<string> Items)> Collections { get; } = new();
 
@@ -145,7 +148,10 @@ public static class FakeServers
         {
             foreach (var x in c.Request.Query["Ids"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
-                w.Collections[id].Items.Add(x);
+                if (!(w.CollectionsRefuseSeasons && w.Shows.Any(s => s.Seasons.Any(se => se.Id == x))))
+                {
+                    w.Collections[id].Items.Add(x);
+                }
             }
 
             return Results.NoContent();

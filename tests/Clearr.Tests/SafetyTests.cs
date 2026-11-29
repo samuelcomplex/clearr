@@ -315,6 +315,20 @@ internal static class SafetyTests
         Expect(bl.World.Collections["old"].Items.Contains(soon.Id) && !bl.World.Collections["old"].Items.Contains(soonMovie.Id), "Leaving soon: kinds not in Delete mode aren't listed (nothing is leaving)");
         await envl.StopAsync();
 
+        // A Jellyfin that won't put seasons in a collection: the season's show is listed instead.
+        var bls = new WorldBuilder(seed: 13);
+        bls.User("u1", "Anna");
+        var halfway = bls.Show("Season One Done", "Continuing", new[] { 1, 1 }, inSonarr: true, gbPerFile: 1);
+        bls.Watch("u1", halfway.Episodes.Where(e => e.Season == 1), 1);
+        bls.World.CollectionsRefuseSeasons = true;
+        var envls = await Env.StartAsync(bls.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, GraceDays = 7, LeavingSoonCollection = true });
+        envls.Engine.Problems = new ProblemStore(new ConfigPaths(Path.Combine(Path.GetTempPath(), "clearr-p-" + Guid.NewGuid().ToString("N")[..8])));
+        await envls.Engine.CleanupAsync(false, true, default);
+        var only = bls.World.Collections.Values.Single().Items;
+        await envls.Engine.CleanupAsync(false, true, default);
+        Expect(only.SetEquals(new[] { halfway.Id }) && bls.World.Collections.Values.Single().Items.SetEquals(new[] { halfway.Id }) && envls.Engine.Problems.All().Count == 0, "Leaving soon: when Jellyfin won't take a season, its show is listed instead (and stays listed)");
+        await envls.StopAsync();
+
         // Grace period, someone still watching, someone who never started.
         var b4 = new WorldBuilder(seed: 4);
         b4.User("u1", "Anna");

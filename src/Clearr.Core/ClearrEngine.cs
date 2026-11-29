@@ -15,8 +15,11 @@ public interface ILibrarySource
 /// <summary>A library source that can keep a Jellyfin collection in step (the Leaving soon collection).</summary>
 public interface ICollectionTarget
 {
-    /// <summary>Makes the collection hold exactly these items (created when needed). Returns how many were added and removed.</summary>
-    Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct);
+    /// <summary>
+    /// Makes the collection hold exactly these items (created when needed). Returns how many were added and removed,
+    /// and the items Jellyfin didn't take.
+    /// </summary>
+    Task<(int Added, int Removed, IReadOnlyCollection<string> NotAdded)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct);
 }
 
 /// <summary>What a direct (Jellyfin) removal targets: a whole show, one season, or a movie.</summary>
@@ -301,6 +304,8 @@ public sealed class ClearrEngine : IDisposable
     }
 
     private List<string>? _leaving;
+    private Dictionary<string, string> _leavingSeasonShows = new(StringComparer.OrdinalIgnoreCase);
+    private bool _collectionsRefuseSeasons;
 
     private async Task SyncLeavingSoonAsync(List<string> ids, CancellationToken ct)
     {
@@ -312,7 +317,31 @@ public sealed class ClearrEngine : IDisposable
         var name = (_settings().LeavingSoonName ?? "").Trim();
         try
         {
-            var (added, removed) = await target.SyncCollectionAsync(name.Length > 0 ? name : "Leaving soon", ids, ct);
+            var collection = name.Length > 0 ? name : "Leaving soon";
+            List<string> AsShows(IEnumerable<string> seasons) => ids.Except(seasons, StringComparer.OrdinalIgnoreCase)
+                .Concat(seasons.Where(_leavingSeasonShows.ContainsKey).Select(x => _leavingSeasonShows[x])).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (_collectionsRefuseSeasons)
+            {
+                ids = AsShows(ids.Where(_leavingSeasonShows.ContainsKey).ToList());
+            }
+
+            var (added, removed, notAdded) = await target.SyncCollectionAsync(collection, ids, ct);
+
+            // Some Jellyfin versions don't take seasons in a collection: list their show instead.
+            var seasons = notAdded.Where(_leavingSeasonShows.ContainsKey).ToList();
+            if (seasons.Count > 0)
+            {
+                _log.LogWarning("Jellyfin didn't add {Count} seasons to the Leaving soon collection; listing their shows instead", seasons.Count);
+                _collectionsRefuseSeasons = true;
+                ids = AsShows(ids.Where(_leavingSeasonShows.ContainsKey).ToList());
+                (added, removed, notAdded) = await target.SyncCollectionAsync(collection, ids, ct);
+            }
+
+            if (notAdded.Count > 0)
+            {
+                Problem("problem.leavingSoonNotAdded", new() { ["count"] = notAdded.Count });
+            }
+
             _log.LogInformation("Leaving soon collection: {Count} items ({Added} added, {Removed} removed)", ids.Count, added, removed);
         }
         catch (Exception ex) when (ex is ApiException or InvalidOperationException or ArgumentException)
@@ -756,6 +785,8 @@ public sealed class ClearrEngine : IDisposable
             if (record && s.LeavingSoonCollection)
             {
                 _leaving = LeavingSoon.Items(report, s, result.Actions);
+                _leavingSeasonShows = report.Shows.SelectMany(x => x.Seasons.Select(se => (se.SeasonId, x.ShowId)))
+                    .GroupBy(x => x.SeasonId, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ShowId, StringComparer.OrdinalIgnoreCase);
             }
 
             // Let any file-list requests still in flight finish (their errors were reported per item above).
@@ -865,7 +896,7 @@ public class JellyfinApiSource : ILibrarySource, ICollectionTarget
 
     public Task<LibrarySnapshot> LoadAsync(CancellationToken ct) => Client().LoadAsync(ct);
 
-    public Task<(int Added, int Removed)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct) =>
+    public Task<(int Added, int Removed, IReadOnlyCollection<string> NotAdded)> SyncCollectionAsync(string name, IReadOnlyCollection<string> itemIds, CancellationToken ct) =>
         Client().SyncCollectionAsync(name, itemIds, ct);
 
     public Task RefreshAsync(CancellationToken ct) => Client().RefreshLibraryAsync(ct);

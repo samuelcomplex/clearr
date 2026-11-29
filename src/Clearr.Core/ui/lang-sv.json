@@ -305,5 +305,6 @@
   "scope.all": "serier och filmer",
   "notify.language": "Meddelandenas språk",
   "notify.languageAutoApp": "Samma som Clearrs språk",
-  "notify.languageAutoPlugin": "Jellyfin-serverns visningsspråk"
+  "notify.languageAutoPlugin": "Jellyfin-serverns visningsspråk",
+  "problem.leavingSoonNotAdded": "Jellyfin lade inte till {count} objekt i samlingen med det som snart försvinner"
 }
