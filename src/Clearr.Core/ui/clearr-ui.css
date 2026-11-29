@@ -108,3 +108,8 @@
 
 .clearr .cl-ignored { list-style: none; padding: 0; margin: 0 0 10px; }
 .clearr .cl-ignored li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--cl-border); max-width: 420px; }
+
+.clearr .cl-problems { border: 1px solid var(--cl-red); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; background: rgba(229, 72, 77, 0.08); }
+.clearr .cl-problems-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.clearr .cl-problems ul { margin: 6px 0 0; padding-left: 18px; }
+.clearr .cl-problems li { margin: 3px 0; }

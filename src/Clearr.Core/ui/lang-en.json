@@ -288,5 +288,19 @@
   "settings.unignore": "Stop ignoring",
   "settings.unignoreTitle": "Count {name} again",
   "settings.noneIgnored": "Nobody is ignored.",
-  "settings.unknownUser": "Unknown user ({id})"
+  "settings.unknownUser": "Unknown user ({id})",
+  "problems.title": "Problems",
+  "problems.dismiss": "Dismiss all",
+  "problems.times": "{count} times, last",
+  "problem.runFailed": "A cleanup of {scope} stopped: {error}",
+  "problem.connection": "Couldn't reach a service during a cleanup: {error}",
+  "problem.itemsFailed": "{count} removals failed (first: {first}); see History",
+  "problem.notify": "Notification to {target} failed: {error}",
+  "problem.leavingSoon": "The Leaving soon collection wasn't updated: {error}",
+  "problem.freeSpace": "Free space couldn't be read, so nothing was removed for space: {error}",
+  "problem.seerr": "Couldn't remove {title} in Seerr: {error}",
+  "problem.refresh": "Jellyfin's library refresh after a cleanup failed: {error}",
+  "scope.shows": "shows",
+  "scope.movies": "movies",
+  "scope.all": "shows and movies"
 }

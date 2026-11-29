@@ -106,6 +106,7 @@
         var time = function (name) { return app ? '<label>' + e('settings.dailyRunAt') + '<input name="' + name + '" type="time"></label>' : ''; };
         return '' +
             '<div class="cl-banner cl-hidden" data-el="banner"></div>' +
+            '<div class="cl-problems cl-hidden" data-el="problems"></div>' +
 
             '<section class="cl-page" data-page="library">' +
             '  <h1 data-el="libTitle"></h1>' +
@@ -256,10 +257,26 @@
                 banner.textContent = msg(s.notice);
                 banner.classList.remove('cl-hidden');
             } else banner.classList.add('cl-hidden');
+            renderProblems(s.problems || []);
             var mode = pageMode();
             el('deleteNow').classList.toggle('cl-hidden', mode !== 'Delete');
             el('modeNote').innerHTML = '<span class="cl-mode cl-mode-' + esc(mode) + '">' + e('modeFor.' + kind(), { mode: t('modeName.' + mode) }) + '</span> ' +
                 e(mode === 'Delete' ? 'modeNote.delete' : 'modeNote.safe', { deleteNow: t('library.deleteNow'), preview: t('library.preview'), keep: t('keep.keep') });
+        }
+
+        function renderProblems(list) {
+            var box = el('problems');
+            box.classList.toggle('cl-hidden', !list.length);
+            if (!list.length) { box.innerHTML = ''; return; }
+            box.innerHTML = '<div class="cl-problems-head"><strong>' + e('problems.title') + '</strong> ' +
+                '<button type="button" class="cl-btn cl-small" data-el="dismissProblems">' + e('problems.dismiss') + '</button></div><ul>' +
+                list.slice(0, 10).map(function (p) {
+                    var when = p.count > 1 ? t('problems.times', { count: p.count }) + ' ' + fmtDate(p.at) : fmtDate(p.at);
+                    return '<li><span class="cl-muted cl-small">' + esc(when) + '</span> ' + esc(msg(p.message)) + '</li>';
+                }).join('') + '</ul>';
+            el('dismissProblems').addEventListener('click', function () {
+                api('problems/clear', 'POST').then(loadStatus).catch(function (err) { box.insertAdjacentHTML('beforeend', '<span class="cl-error">' + esc(err.message) + '</span>'); });
+            });
         }
 
         root.addEventListener('click', function (ev) {

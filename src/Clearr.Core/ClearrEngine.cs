@@ -250,6 +250,23 @@ public sealed class ClearrEngine : IDisposable
             .FirstOrDefault();
     }
 
+    /// <summary>Where problems worth showing in the UI go (null = only the log).</summary>
+    public Clearr.Storage.ProblemStore? Problems { get; set; }
+
+    private void Problem(string code, Dictionary<string, object?> args)
+    {
+        try
+        {
+            Problems?.Add(new Msg(code, args));
+        }
+        catch (IOException ex)
+        {
+            _log.LogWarning("Couldn't record a problem: {Message}", ex.Message);
+        }
+    }
+
+    private static Msg ScopeName(CleanupScope scope) => new(scope switch { CleanupScope.Shows => "scope.shows", CleanupScope.Movies => "scope.movies", _ => "scope.all" });
+
     private static CleanupScope KindOf(Work w) => w.Kind == "Movie" ? CleanupScope.Movies : CleanupScope.Shows;
 
     /// <summary>
@@ -265,6 +282,7 @@ public sealed class ClearrEngine : IDisposable
         }
         catch (Exception ex) when (record && ex is not OperationCanceledException)
         {
+            Problem("problem.runFailed", new() { ["scope"] = ScopeName(scope), ["error"] = ex.Message });
             await NotifyAsync(Notifier.ForCrash(ex, scope, NotifyLanguage()));
             throw;
         }
@@ -300,6 +318,7 @@ public sealed class ClearrEngine : IDisposable
         catch (Exception ex) when (ex is ApiException or InvalidOperationException or ArgumentException)
         {
             _log.LogWarning("Leaving soon collection not updated: {Message}", ex.Message);
+            Problem("problem.leavingSoon", new() { ["error"] = ex.Message });
         }
     }
 
@@ -316,7 +335,13 @@ public sealed class ClearrEngine : IDisposable
             return;
         }
 
-        await Notifier.SendAsync(_http.CreateClient("clearr"), n, notice, _log, CancellationToken.None);
+        foreach (var (target, error) in await Notifier.SendAsync(_http.CreateClient("clearr"), n, notice, _log, CancellationToken.None))
+        {
+            if (error != null)
+            {
+                Problem("problem.notify", new() { ["target"] = target, ["error"] = error });
+            }
+        }
     }
 
     /// <summary>Root folders from Sonarr and Radarr (empty when not connected), for the Settings page.</summary>
@@ -355,6 +380,7 @@ public sealed class ClearrEngine : IDisposable
         catch (ApiException ex)
         {
             _log.LogWarning("Seerr: couldn't remove {Title}: {Message}", w.Title, ex.Message);
+            Problem("problem.seerr", new() { ["title"] = w.Title, ["error"] = ex.Message });
             return new Msg("outcome.seerrFailed", new() { ["error"] = ex.Message });
         }
     }
@@ -383,6 +409,13 @@ public sealed class ClearrEngine : IDisposable
             }
 
             var (lib, report, _, radarrIndex) = await BuildAsync(ct);
+            if (record)
+            {
+                foreach (var warning in lib.Warnings)
+                {
+                    Problem("problem.connection", new() { ["error"] = warning });
+                }
+            }
             var result = new CleanupResult { DryRun = dryRun };
             var work = new List<Work>();
             var showsById = lib.Shows.ToDictionary(x => x.Id);
@@ -466,6 +499,7 @@ public sealed class ClearrEngine : IDisposable
                     catch (ApiException ex)
                     {
                         _log.LogWarning("Free space not available: {Message}", ex.Message);
+                        Problem("problem.freeSpace", new() { ["error"] = ex.Message });
                     }
                 }
             }
@@ -710,6 +744,12 @@ public sealed class ClearrEngine : IDisposable
                 result.Actions.Add(entry);
             }
 
+            var failedItems = result.Actions.Where(a => a.Action == "Failed").ToList();
+            if (failedItems.Count > 0 && !dryRun)
+            {
+                Problem("problem.itemsFailed", new() { ["count"] = failedItems.Count, ["first"] = failedItems[0].SeasonName is { Length: > 0 } sn ? failedItems[0].Title + " – " + sn : failedItems[0].Title });
+            }
+
             if (record && s.LeavingSoonCollection)
             {
                 _leaving = LeavingSoon.Items(report, s, result.Actions);
@@ -728,6 +768,7 @@ public sealed class ClearrEngine : IDisposable
                 catch (Exception ex) when (ex is ApiException or InvalidOperationException)
                 {
                     _log.LogWarning("Jellyfin refresh failed: {Message}", ex.Message);
+                    Problem("problem.refresh", new() { ["error"] = ex.Message });
                 }
             }
 

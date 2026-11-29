@@ -41,6 +41,9 @@ The first public release.
 ### Seerr
 - Optional Jellyseerr/Overseerr connection: removed shows and movies are removed there too, so they can be requested again.
 
+### Problems
+- Problems from background runs show at the top of every page (stopped runs, unreachable services, failed removals or notifications, collection and free-space errors) until dismissed.
+
 ### Statistics
 - The History page starts with statistics: space freed and items removed per month for the last year, and the shows and movies viewers drop most often.
 

@@ -329,6 +329,101 @@ public class HistoryStore : IHistoryStore
             : new();
 }
 
+/// <summary>A problem worth showing in the UI (not just the log). Repeats of the same problem bump its count and time.</summary>
+public class Problem
+{
+    public DateTime At { get; set; }
+
+    public DateTime FirstAt { get; set; }
+
+    public int Count { get; set; } = 1;
+
+    public Msg Message { get; set; } = Msg.Text("");
+}
+
+/// <summary>The latest problems, kept in problems.json until dismissed.</summary>
+public class ProblemStore
+{
+    private const int MaxEntries = 30;
+    private readonly object _lock = new();
+    private readonly string _path;
+    private List<Problem>? _list;
+
+    public ProblemStore(ConfigPaths paths) => _path = paths.File("problems.json");
+
+    public void Add(Msg message, DateTime? at = null)
+    {
+        var now = at ?? DateTime.UtcNow;
+        lock (_lock)
+        {
+            var list = Load();
+            var key = Key(message);
+            var same = list.FirstOrDefault(p => Key(p.Message) == key);
+            if (same != null)
+            {
+                same.Count++;
+                same.At = now;
+                list.Remove(same);
+                list.Insert(0, same);
+            }
+            else
+            {
+                list.Insert(0, new Problem { At = now, FirstAt = now, Message = message });
+            }
+
+            if (list.Count > MaxEntries)
+            {
+                list.RemoveRange(MaxEntries, list.Count - MaxEntries);
+            }
+
+            Save(list);
+        }
+    }
+
+    public List<Problem> All()
+    {
+        lock (_lock)
+        {
+            return Load().ToList();
+        }
+    }
+
+    public void Clear()
+    {
+        lock (_lock)
+        {
+            Save(new());
+        }
+    }
+
+    private static string Key(Msg m) => JsonSerializer.Serialize(m, Json.Options);
+
+    private void Save(List<Problem> list)
+    {
+        _list = list;
+        AtomicFile.Write(_path, JsonSerializer.Serialize(list, Json.Options));
+    }
+
+    private List<Problem> Load()
+    {
+        if (_list != null)
+        {
+            return _list;
+        }
+
+        try
+        {
+            _list = System.IO.File.Exists(_path) ? JsonSerializer.Deserialize<List<Problem>>(System.IO.File.ReadAllText(_path), Json.Options) ?? new() : new();
+        }
+        catch (JsonException)
+        {
+            _list = new();
+        }
+
+        return _list;
+    }
+}
+
 /// <summary>
 /// One file with everything worth moving to another server: settings (including the Sonarr/Radarr/Jellyfin API keys)
 /// and the keep list. The UI password is left out on purpose; set it again after restoring.

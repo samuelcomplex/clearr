@@ -288,5 +288,19 @@
   "settings.unignore": "Sluta ignorera",
   "settings.unignoreTitle": "Räkna med {name} igen",
   "settings.noneIgnored": "Ingen ignoreras.",
-  "settings.unknownUser": "Okänd användare ({id})"
+  "settings.unknownUser": "Okänd användare ({id})",
+  "problems.title": "Problem",
+  "problems.dismiss": "Avfärda alla",
+  "problems.times": "{count} gånger, senast",
+  "problem.runFailed": "En rensning av {scope} avbröts: {error}",
+  "problem.connection": "Kunde inte nå en tjänst under en rensning: {error}",
+  "problem.itemsFailed": "{count} borttagningar misslyckades (först: {first}); se Historik",
+  "problem.notify": "Avisering till {target} misslyckades: {error}",
+  "problem.leavingSoon": "Samlingen med det som snart försvinner uppdaterades inte: {error}",
+  "problem.freeSpace": "Ledigt utrymme kunde inte läsas, så inget togs bort för att frigöra plats: {error}",
+  "problem.seerr": "Kunde inte ta bort {title} i Seerr: {error}",
+  "problem.refresh": "Jellyfins biblioteksuppdatering efter en rensning misslyckades: {error}",
+  "scope.shows": "serier",
+  "scope.movies": "filmer",
+  "scope.all": "serier och filmer"
 }

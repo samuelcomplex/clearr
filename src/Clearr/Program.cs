@@ -70,6 +70,7 @@ builder.Services.AddSingleton(settingsStore);
 builder.Services.AddSingleton(fileLogs);
 builder.Services.AddSingleton<KeepStore>();
 builder.Services.AddSingleton<HistoryStore>();
+builder.Services.AddSingleton<ProblemStore>();
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<ILibrarySource>(sp => new JellyfinApiSource(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<SettingsStore>().Get));
@@ -79,7 +80,10 @@ builder.Services.AddSingleton(sp => new ClearrEngine(
     sp.GetRequiredService<ILibrarySource>(),
     sp.GetRequiredService<KeepStore>(),
     sp.GetRequiredService<HistoryStore>(),
-    sp.GetRequiredService<ILoggerFactory>().CreateLogger("Clearr")));
+    sp.GetRequiredService<ILoggerFactory>().CreateLogger("Clearr"))
+{
+    Problems = sp.GetRequiredService<ProblemStore>(),
+});
 builder.Services.AddSingleton<Scheduler>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Scheduler>());
 
@@ -127,7 +131,7 @@ app.MapGet("/ui/{file}", (string file) =>
 
 var api = app.MapGroup("/api");
 
-api.MapGet("/status", (HttpContext ctx, AuthService auth, SettingsStore st, Scheduler sch, HttpsState hs) =>
+api.MapGet("/status", (HttpContext ctx, AuthService auth, SettingsStore st, Scheduler sch, HttpsState hs, ProblemStore problems) =>
 {
     var s = st.Get();
     return Results.Ok(new
@@ -143,6 +147,7 @@ api.MapGet("/status", (HttpContext ctx, AuthService auth, SettingsStore st, Sche
         lastRunAt = sch.LastRunAt,
         lastRunSummary = sch.LastRunSummary,
         notice = st.Notice,
+        problems = auth.IsAuthenticated(ctx) ? problems.All() : new(),
         language = s.Language,
         https = new { active = hs.ActivePort.HasValue, port = hs.ActivePort, certificate = hs.Certificate, error = hs.Error, restartNeeded = st.Get().Https.Enabled != hs.ActivePort.HasValue || (hs.ActivePort.HasValue && st.Get().Https.Port != hs.ActivePort) },
     });
@@ -321,6 +326,12 @@ api.MapPost("/restart", (IHostApplicationLifetime life) =>
 });
 
 api.MapGet("/history", (ClearrEngine svc) => Results.Ok(svc.History()));
+
+api.MapPost("/problems/clear", (ProblemStore problems) =>
+{
+    problems.Clear();
+    return Results.Ok(new { ok = true });
+});
 
 api.MapGet("/summary", (ClearrEngine svc, SettingsStore st, Scheduler sch) =>
 {

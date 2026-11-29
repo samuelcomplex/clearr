@@ -12,7 +12,7 @@ const check = (ok, what) => { console.log((ok ? "PASS " : "FAIL ") + "[ui] " + w
 
 const user = (status, extra = {}) => ({ userId: "u1", userName: "Anna <b>", status, watched: 2, total: 4, partial: 0, flags: [], ...extra });
 const answers = {
-  status: { version: "0.2.0", configured: true, showsMode: "DryRun", moviesMode: "Delete", passwordRequired: false, authenticated: true, nextShowsRun: "2026-11-27T04:00:00", nextMoviesRun: null, language: "", notice: { code: "notice.upgraded", args: { from: 1, to: 2, file: "settings.v1.bak.json" } }, https: { active: false } },
+  status: { version: "0.2.0", configured: true, showsMode: "DryRun", moviesMode: "Delete", passwordRequired: false, authenticated: true, nextShowsRun: "2026-11-27T04:00:00", nextMoviesRun: null, language: "", notice: { code: "notice.upgraded", args: { from: 1, to: 2, file: "settings.v1.bak.json" } }, problems: [{ at: "2026-11-29T04:00:00Z", firstAt: "2026-11-28T04:00:00Z", count: 2, message: { code: "problem.runFailed", args: { scope: { code: "scope.movies", args: {} }, error: "Radarr: can't connect <b>x</b>" } } }], https: { active: false } },
   report: {
     generatedAt: "2026-11-26T10:00:00Z", trackedUsers: ["Anna"], sonarrConnected: true, radarrConnected: true, warnings: [], directDelete: false,
     shows: [{ showId: "s1", name: "<img src=x onerror=alert(1)>", status: "Ended", episodeCount: 4, kept: false, managed: true, via: "Sonarr", eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } },
@@ -77,6 +77,8 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   await new Promise((r) => setTimeout(r, 20));
   const saved = bodies.settings && bodies.settings.settings.excludedUserIds;
   check(ok1 && saved && saved.join() === "x3,u1", `${tag}: ignored users: listed with remove buttons, added from a drop-down, saved`);
+  const prob = root.querySelector('[data-el="problems"]');
+  check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);
   if (host === "app") {
     check(root.querySelector('[data-page="logs"]') && text.includes("Sonarr <script>bad()</script> slow") && root.querySelector("script") === null, "app: Logs page shows lines as text");

@@ -89,6 +89,23 @@ internal static class StorageTests
         Expect(Directory.GetFiles(logDir).Length <= FileLoggerProvider.MaxFiles, "At most 5 log files are kept");
         Expect(FileLoggerProvider.IsLogFileName("clearr.txt") && FileLoggerProvider.IsLogFileName("clearr.4.txt") && !FileLoggerProvider.IsLogFileName("../settings.json") && !FileLoggerProvider.IsLogFileName("clearr.9.txt") && !FileLoggerProvider.IsLogFileName("api.key"), "Only Clearr's log files can be downloaded");
 
+        // Problems shown in the UI.
+        var pp = new ConfigPaths(Path.Combine(root, "problems"));
+        var problems = new ProblemStore(pp);
+        problems.Add(new Msg("problem.notify", new() { ["target"] = "ntfy", ["error"] = "500" }));
+        problems.Add(new Msg("problem.refresh", new() { ["error"] = "x" }));
+        problems.Add(new Msg("problem.notify", new() { ["target"] = "ntfy", ["error"] = "500" }));
+        var reread = new ProblemStore(pp).All();
+        Expect(reread.Count == 2 && reread[0].Message.Code == "problem.notify" && reread[0].Count == 2 && reread[1].Count == 1, "Problems: repeats are counted, newest first, and survive a restart");
+        for (var i = 0; i < 40; i++)
+        {
+            problems.Add(new Msg("problem.refresh", new() { ["error"] = "e" + i }));
+        }
+
+        Expect(problems.All().Count == 30, "Problems: only the latest 30 are kept");
+        problems.Clear();
+        Expect(new ProblemStore(pp).All().Count == 0, "Problems: dismissing clears them");
+
         // Backup and restore.
         var from = new ConfigPaths(Path.Combine(root, "backup-from"));
         var fromSettings = new SettingsStore(from);

@@ -43,6 +43,10 @@ The URL is wrong, or Clearr can't reach that machine. From inside Docker, `local
 
 Set `TZ` on the container, for example `TZ=Europe/Stockholm`. The sidebar shows the next run time.
 
+## What's the red Problems box?
+
+Things that went wrong in the background show at the top of every page until you click **Dismiss all**: a cleanup that stopped, Sonarr/Radarr/Jellyfin not answering during a run, failed removals, notifications that didn't arrive, the Leaving soon collection not updating, free space that couldn't be read, and Seerr errors. The same problem happening again is counted instead of listed twice. The details are in the logs and History.
+
 ## Where are the logs?
 
 - **App:** the **Logs** page, or `/config/logs/clearr.txt`. Turn on **Debug logging** in Settings to see every decision.
