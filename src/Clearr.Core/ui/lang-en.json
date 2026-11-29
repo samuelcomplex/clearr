@@ -302,5 +302,8 @@
   "problem.refresh": "Jellyfin's library refresh after a cleanup failed: {error}",
   "scope.shows": "shows",
   "scope.movies": "movies",
-  "scope.all": "shows and movies"
+  "scope.all": "shows and movies",
+  "notify.language": "Language of the messages",
+  "notify.languageAutoApp": "Same as Clearr's language",
+  "notify.languageAutoPlugin": "Jellyfin server's display language"
 }

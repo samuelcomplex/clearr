@@ -47,6 +47,9 @@ public class NotificationSettings
     /// <summary>Any URL; gets a JSON POST.</summary>
     public string WebhookUrl { get; set; } = "";
 
+    /// <summary>Language of the messages ("en", "sv" …). Empty = the Language setting (app) or the server's display language (plugin).</summary>
+    public string Language { get; set; } = "";
+
     /// <summary>Also send a message after scheduled dry runs that found something.</summary>
     public bool IncludeDryRuns { get; set; }
 

@@ -302,5 +302,8 @@
   "problem.refresh": "Jellyfins biblioteksuppdatering efter en rensning misslyckades: {error}",
   "scope.shows": "serier",
   "scope.movies": "filmer",
-  "scope.all": "serier och filmer"
+  "scope.all": "serier och filmer",
+  "notify.language": "Meddelandenas språk",
+  "notify.languageAutoApp": "Samma som Clearrs språk",
+  "notify.languageAutoPlugin": "Jellyfin-serverns visningsspråk"
 }

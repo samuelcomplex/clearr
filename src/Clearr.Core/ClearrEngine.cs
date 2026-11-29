@@ -325,7 +325,10 @@ public sealed class ClearrEngine : IDisposable
     /// <summary>Language for notifications: the Language setting, else the host's (the plugin passes Jellyfin's).</summary>
     public Func<string?> HostLanguage { get; set; } = () => null;
 
-    private string? NotifyLanguage() => _settings().Language is { Length: > 0 } l ? l : HostLanguage();
+    private string? NotifyLanguage() =>
+        _settings() is var s && s.Notifications.Language is { Length: > 0 } n ? n
+        : s.Language is { Length: > 0 } l ? l
+        : HostLanguage();
 
     private async Task NotifyAsync(Notification notice)
     {
@@ -387,7 +390,7 @@ public sealed class ClearrEngine : IDisposable
 
     /// <summary>Sends a test message to the configured targets.</summary>
     public Task<List<(string Target, string? Error)>> TestNotificationsAsync(NotificationSettings n, CancellationToken ct) =>
-        Notifier.SendAsync(_http.CreateClient("clearr"), n, Notifier.Test(NotifyLanguage()), _log, ct);
+        Notifier.SendAsync(_http.CreateClient("clearr"), n, Notifier.Test(n.Language is { Length: > 0 } l ? l : NotifyLanguage()), _log, ct);
 
     private async Task<CleanupResult> RunCleanupAsync(bool dryRun, bool record, CleanupScope scope, CancellationToken ct)
     {

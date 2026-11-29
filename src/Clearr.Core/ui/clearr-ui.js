@@ -180,6 +180,8 @@
             '<label>' + e('notify.discord') + '<input name="notifications.discordWebhookUrl" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>' +
             '<label>' + e('notify.webhook') + '<input name="notifications.webhookUrl" placeholder="https://…"><span class="cl-hint">' + e('notify.webhookHint') + '</span></label>' +
             check('notifications.includeDryRuns', 'notify.includeDryRuns') +
+            '<label>' + e('notify.language') + '<select name="notifications.language"><option value="">' + e(app ? 'notify.languageAutoApp' : 'notify.languageAutoPlugin') + '</option>' +
+                Object.keys(LANGUAGES).map(function (c) { return '<option value="' + c + '">' + esc(LANGUAGES[c]) + '</option>'; }).join('') + '</select></label>' +
             '<button type="button" class="cl-btn cl-small" data-el="testNotify">' + e('notify.test') + '</button><span data-el="notifyResult" class="cl-test-result"></span>' +
             '<p class="cl-hint">' + e('notify.summaryHint', { path: host === 'app' ? '/api/summary' : '/Clearr/summary' }) + '</p>' +
 

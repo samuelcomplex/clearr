@@ -84,9 +84,10 @@ Clearr sends a message after a run that removed something, had a failed removal,
 | **ntfy access token** | Optional, for protected topics: an access token (`tk_…`) or `user:password`. |
 | **Discord webhook URL** | From a channel's *Edit channel → Integrations → Webhooks → New webhook → Copy webhook URL*. |
 | **Webhook URL** | Anything else (Home Assistant, n8n, a script). Gets a JSON POST with `title`, `text`, `deleted`, `failed`, `bytesFreed`, `error` and an `items` list. |
+| **Language of the messages** | *Automatic* uses Clearr's Language setting in the app and the server's display language (*Dashboard → General*) in the plugin. Pick English or Svenska to override it. |
 | **Also after scheduled dry runs that found something** | Off by default. Handy while you're still in Dry run and want to see what would go. |
 
-Messages use the **Language** setting in the app, and the server's *Preferred display language* (*Dashboard → General*) in the plugin. A target that can't be reached is logged and never stops a run.
+A target that can't be reached is logged and never stops a run.
 
 ### Home Assistant sensor
 
