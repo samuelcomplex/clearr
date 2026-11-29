@@ -34,7 +34,8 @@ public class ShowInfo
 
     // Filled from Sonarr
     public int? ArrId { get; set; }
-    public bool ArrKeep { get; set; }
+    /// <summary>The Keep tag this has in Sonarr/Radarr, or null.</summary>
+    public string? ArrKeepTag { get; set; }
     public string? ArrRootFolder { get; set; }
     public List<string> ArrTags { get; set; } = new();
 }
@@ -49,7 +50,8 @@ public class MovieInfo
 
     // Filled from Radarr
     public int? ArrId { get; set; }
-    public bool ArrKeep { get; set; }
+    /// <summary>The Keep tag this has in Sonarr/Radarr, or null.</summary>
+    public string? ArrKeepTag { get; set; }
     public string? ArrRootFolder { get; set; }
     public bool ArrHasFile { get; set; }
 }

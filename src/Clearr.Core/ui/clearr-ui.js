@@ -317,7 +317,8 @@
 
         function keepBtn(id, k, kept, keptBy) {
             var external = kept && keptBy && keptBy !== 'Clearr' && keptBy !== 'Sonarr tag' && keptBy !== 'Radarr tag';
-            var by = !keptBy ? '' : has('keptBy.' + keptBy) ? t('keptBy.' + keptBy) : keptBy;
+            var named = /^(Sonarr|Radarr) tag (.+)$/.exec(keptBy || '');
+            var by = !keptBy ? '' : has('keptBy.' + keptBy) ? t('keptBy.' + keptBy) : named ? t('keptBy.arrTagNamed', { app: named[1], tag: named[2] }) : keptBy;
             return '<button type="button" class="cl-keep' + (kept ? ' cl-on' : '') + '" data-id="' + esc(id) + '" data-kind="' + k + '" data-keep="' + (!kept) + '"' +
                 (keptBy === 'Favourite' ? ' disabled title="' + e('keep.favourite') + '"' : keptBy === 'Root folder' ? ' disabled title="' + e('keep.rootFolder') + '"' : external ? ' disabled title="' + e('keep.external', { by: by }) + '"' : ' title="' + (kept ? e('keep.keptTitle', { by: by }) : e('keep.keepTitle')) + '"') +
                 '>' + (kept ? e('keep.kept') + ' ✓' : e('keep.keep')) + '</button>';

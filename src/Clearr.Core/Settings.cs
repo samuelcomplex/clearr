@@ -100,7 +100,21 @@ public class ClearrSettings
 
     /// <summary>0 = off. Otherwise only remove while a drive has less free space than this, longest-finished first.</summary>
     public int FreeSpaceTargetGb { get; set; }
+    /// <summary>One or more tags, comma-separated ("keep, 4k"). The first is the one Keep buttons add in Sonarr/Radarr.</summary>
     public string KeepTag { get; set; } = "keep";
+
+    /// <summary>The Keep tags, trimmed, without empty ones.</summary>
+    public List<string> KeepTags() => (KeepTag ?? "").Split(',').Select(t => t.Trim()).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>The first of <see cref="KeepTag"/>, or "" when none is set.</summary>
+    public string PrimaryKeepTag() => KeepTags().FirstOrDefault() ?? "";
+
+    /// <summary>The first of the item's tags that is a Keep tag, or null.</summary>
+    public string? MatchKeepTag(IEnumerable<string> tags)
+    {
+        var keep = KeepTags();
+        return tags.FirstOrDefault(t => keep.Any(k => string.Equals(k, t?.Trim(), StringComparison.OrdinalIgnoreCase)));
+    }
 
     /// <summary>Anything a tracked user marked as a favourite in Jellyfin (show, season or movie) is never removed.</summary>
     public bool KeepFavorites { get; set; } = true;

@@ -91,7 +91,6 @@ public sealed class ClearrEngine : IDisposable
     {
         var s = _settings();
         var lib = await _source.LoadAsync(ct);
-        var keepTag = (s.KeepTag ?? "").Trim();
         var sonarr = new Dictionary<string, ArrItem>();
         var radarr = new Dictionary<string, RadarrMovie>();
 
@@ -105,7 +104,7 @@ public sealed class ClearrEngine : IDisposable
                 {
                     var hit = Match(show.ProviderIds, sonarr, "Tvdb", "Tmdb", "Imdb");
                     show.ArrId = hit?.Id;
-                    show.ArrKeep = hit != null && keepTag.Length > 0 && hit.TagLabels.Any(t => string.Equals(t, keepTag, StringComparison.OrdinalIgnoreCase));
+                    show.ArrKeepTag = hit == null ? null : s.MatchKeepTag(hit.TagLabels);
                     show.ArrRootFolder = hit?.RootFolder;
                     show.ArrTags = hit?.TagLabels ?? new();
                 }
@@ -127,7 +126,7 @@ public sealed class ClearrEngine : IDisposable
                     var hit = Match(movie.ProviderIds, radarr, "Tmdb", "Imdb");
                     movie.ArrId = hit?.Item.Id;
                     movie.ArrHasFile = hit?.FileId != null;
-                    movie.ArrKeep = hit != null && keepTag.Length > 0 && hit.Item.TagLabels.Any(t => string.Equals(t, keepTag, StringComparison.OrdinalIgnoreCase));
+                    movie.ArrKeepTag = hit == null ? null : s.MatchKeepTag(hit.Item.TagLabels);
                     movie.ArrRootFolder = hit?.Item.RootFolder;
                 }
             }
@@ -169,7 +168,7 @@ public sealed class ClearrEngine : IDisposable
     {
         _keep.Set(id, keep);
         var s = _settings();
-        var tag = (s.KeepTag ?? "").Trim();
+        var tag = s.PrimaryKeepTag();
         if (tag.Length == 0 || kind == "season")
         {
             return keep ? "Kept" : "Removed keep";
@@ -856,7 +855,7 @@ public static class SettingsRules
         s.SampledMaxEpisodes = Math.Max(0, s.SampledMaxEpisodes);
         s.MaxDeleteGbPerRun = Math.Max(0, s.MaxDeleteGbPerRun);
         s.FreeSpaceTargetGb = Math.Max(0, s.FreeSpaceTargetGb);
-        s.KeepTag = (s.KeepTag ?? "").Trim();
+        s.KeepTag = string.Join(", ", s.KeepTags());
         s.DailyTag = (s.DailyTag ?? "").Trim();
         s.ExcludedUserIds ??= new();
         s.ExcludedRootFolders = (s.ExcludedRootFolders ?? new()).Select(RootFolders.Normalize).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();

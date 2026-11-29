@@ -253,6 +253,25 @@ internal static class SafetyTests
         Expect((await new Clearr.Clients.SeerrClient(new HttpClient(), badKey.Seerr).TestAsync(default).ContinueWith(t => t.IsFaulted)), "Seerr: Test fails with a wrong API key");
         await envs.StopAsync();
 
+        // Several Keep tags: any of them keeps an item; Clearr's Keep button uses the first.
+        var bt = new WorldBuilder(seed: 12);
+        bt.User("u1", "Anna");
+        var uhd = bt.Show("UHD Show", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1, sonarrTags: new[] { "4K" });
+        var plain = bt.Show("Plain Show", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1);
+        var uhdMovie = bt.Movie("UHD Movie", inRadarr: true, gb: 1, jellyfinTags: new[] { "4k" });
+        bt.WatchAll("u1", uhd, 30);
+        bt.WatchAll("u1", plain, 30);
+        bt.WatchMovie("u1", uhdMovie, true, 30);
+        var envt = await Env.StartAsync(bt.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, KeepTag = "keep, 4k ,,  " });
+        Expect(envt.Settings.Get().KeepTags().SequenceEqual(new[] { "keep", "4k" }), "Keep tags: split on commas, trimmed, empty ones dropped");
+        var (_, tagReport, _, _) = await envt.Engine.BuildAsync(default);
+        Expect(tagReport.Shows.Single(x => x.Name == "UHD Show").KeptBy == "Sonarr tag 4K" && tagReport.Movies.Single().KeptBy == "Jellyfin tag", "Keep tags: a Sonarr or Jellyfin tag matching any of them keeps the item");
+        await envt.Engine.SetKeepAsync(plain.Id, "show", true, default);
+        Expect(bt.World.SonarrTags.ContainsValue("keep") && !bt.World.SonarrTags.ContainsValue("keep, 4k"), "Keep tags: the Keep button tags Sonarr with the first one");
+        await envt.Engine.CleanupAsync(false, true, default);
+        Expect(bt.World.EpisodeFiles.Any(f => f.SeriesId == uhd.SonarrId) && bt.World.RadarrMovies[uhdMovie.RadarrId!.Value]["movieFile"] != null, "Keep tags: a real cleanup leaves 4k-tagged items alone");
+        await envt.StopAsync();
+
         // Daily shows: watched episodes go one by one; the show and its seasons stay monitored.
         var bdy = new WorldBuilder(seed: 11);
         bdy.User("u1", "Anna");
@@ -330,14 +349,14 @@ internal static class SafetyTests
                 var sonarrTag = rnd.Next(7) == 0 ? "keep" : null;
                 var daily = rootRnd.Next(4) == 0;
                 shows.Add(b.Show("Show" + i, rnd.Next(3) == 0 ? "Continuing" : "Ended", eps, inSonarr: rnd.Next(5) > 0, gbPerFile: rnd.Next(1, 5),
-                    extraFile: rnd.Next(7) == 0, sonarrTags: new[] { sonarrTag, daily ? "Daily" : null }.OfType<string>().ToArray(), jellyfinTags: rnd.Next(10) == 0 ? new[] { "Keep" } : null,
+                    extraFile: rnd.Next(7) == 0, sonarrTags: new[] { sonarrTag, daily ? "Daily" : null, rootRnd.Next(3) == 0 ? "4K" : null }.OfType<string>().ToArray(), jellyfinTags: rnd.Next(10) == 0 ? new[] { "Keep" } : null,
                     root: rootRnd.Next(4) == 0 ? "/kids/" : "/tv/"));
             }
 
             var movies = new List<WorldBuilder.MovieRef>();
             for (var i = 0; i < rnd.Next(0, 5); i++)
             {
-                movies.Add(b.Movie("Movie" + i, inRadarr: rnd.Next(5) > 0, gb: rnd.Next(1, 9), jellyfinTags: rnd.Next(10) == 0 ? new[] { "keep" } : null, root: rootRnd.Next(4) == 0 ? "/kids-movies" : "/movies"));
+                movies.Add(b.Movie("Movie" + i, inRadarr: rnd.Next(5) > 0, gb: rnd.Next(1, 9), jellyfinTags: rnd.Next(10) == 0 ? new[] { "keep" } : rootRnd.Next(3) == 0 ? new[] { "4k" } : null, root: rootRnd.Next(4) == 0 ? "/kids-movies" : "/movies"));
             }
 
             foreach (var u in users)
@@ -390,6 +409,7 @@ internal static class SafetyTests
                 KeepFavorites = rnd.Next(3) > 0,
                 FreeSpaceTargetGb = rootRnd.Next(6) == 0 ? 600 : 0, // the fake drive has 500 GB free: a target above it means "clean as usual, oldest first"
                 DailyTag = rootRnd.Next(2) == 0 ? "daily" : "",
+                KeepTag = rootRnd.Next(4) switch { 0 or 1 => " keep , 4k", 2 => "", _ => "keep" },
                 ExcludedRootFolders = rootRnd.Next(8) switch { 0 or 1 => new() { "/KIDS", "/kids-movies/" }, 2 => new() { "/tv" }, _ => new() },
             };
             var dryRun = rnd.Next(5) == 0;
@@ -530,7 +550,7 @@ internal static class SafetyTests
             _now = now;
         }
 
-        private bool TagKept(IEnumerable<string> tags) => tags.Any(t => string.Equals(t, _s.KeepTag, StringComparison.OrdinalIgnoreCase));
+        private bool TagKept(IEnumerable<string> tags) => tags.Any(t => (_s.KeepTag ?? "").Split(',').Any(k => k.Trim().Length > 0 && string.Equals(k.Trim(), t, StringComparison.OrdinalIgnoreCase)));
 
         private bool Favourite(string id) => _s.KeepFavorites && _b.World.Favorites.Any(f => f.Item == id && !_s.ExcludedUserIds.Contains(f.User));
 

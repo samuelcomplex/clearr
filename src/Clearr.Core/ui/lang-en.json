@@ -134,8 +134,8 @@
   "settings.maxGbHint": "0 = no limit. Anything over the limit waits for the next run.",
   "settings.grace": "Grace period (days after the last viewer finished)",
   "settings.refreshJellyfin": "Refresh the Jellyfin library after a cleanup",
-  "settings.keepTag": "Keep tag",
-  "settings.keepTagHint": "Items with this tag in Jellyfin, Sonarr or Radarr are never removed. Keep buttons add it in Sonarr/Radarr too.",
+  "settings.keepTag": "Keep tags",
+  "settings.keepTagHint": "Items with any of these tags in Jellyfin, Sonarr or Radarr are never removed. Separate several with commas, such as keep, 4k. Keep buttons add the first one in Sonarr/Radarr.",
   "settings.keepFavorites": "Keep everything someone marked as a favourite in Jellyfin",
   "settings.droppedOff": "Dropped-off viewers",
   "settings.inactiveDays": "Flag a viewer after this many days without progress",
@@ -274,7 +274,7 @@
   "outcome.seerrNotFound": "not in Seerr",
   "outcome.seerrNoId": "no TMDB id, so not removed in Seerr",
   "outcome.seerrFailed": "couldn't remove it in Seerr: {error}",
-  "leaving.enable": "Keep a Leaving soon collection in Jellyfin",
+  "leaving.enable": "Create a Leaving soon collection in Jellyfin",
   "leaving.name": "Collection name",
   "leaving.hint": "Shows, seasons and movies that will be removed once their grace period ends, so everyone sees them and can finish or keep them in time. Updated after every scheduled run, for kinds in Delete mode.",
   "settings.dailyTag": "Daily show tag (Sonarr)",
@@ -282,5 +282,6 @@
   "reason.daily": "Daily show: watched episodes are removed one by one ({count} ready)",
   "outcome.episodeDeleted": "episode file deleted in Sonarr; episode unmonitored",
   "outcome.sharedFile": "Kept: its file also holds an episode that isn't finished",
-  "outcome.sameFile": "Removed with the earlier episode in the same file"
+  "outcome.sameFile": "Removed with the earlier episode in the same file",
+  "keptBy.arrTagNamed": "{app} tag “{tag}”"
 }

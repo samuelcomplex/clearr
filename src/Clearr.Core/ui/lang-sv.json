@@ -134,8 +134,8 @@
   "settings.maxGbHint": "0 = ingen gräns. Det som går över gränsen väntar till nästa körning.",
   "settings.grace": "Väntetid (dagar efter att den sista tittaren blev klar)",
   "settings.refreshJellyfin": "Uppdatera Jellyfin-biblioteket efter en rensning",
-  "settings.keepTag": "Behåll-tagg",
-  "settings.keepTagHint": "Sådant med den här taggen i Jellyfin, Sonarr eller Radarr tas aldrig bort. Behåll-knapparna lägger även till den i Sonarr/Radarr.",
+  "settings.keepTag": "Behåll-taggar",
+  "settings.keepTagHint": "Sådant med någon av de här taggarna i Jellyfin, Sonarr eller Radarr tas aldrig bort. Skilj flera åt med komma, till exempel keep, 4k. Behåll-knapparna lägger till den första i Sonarr/Radarr.",
   "settings.keepFavorites": "Behåll allt som någon har markerat som favorit i Jellyfin",
   "settings.droppedOff": "Tittare som slutat",
   "settings.inactiveDays": "Flagga en tittare efter så här många dagar utan framsteg",
@@ -274,7 +274,7 @@
   "outcome.seerrNotFound": "finns inte i Seerr",
   "outcome.seerrNoId": "inget TMDB-id, så inte borttagen i Seerr",
   "outcome.seerrFailed": "kunde inte ta bort den i Seerr: {error}",
-  "leaving.enable": "Håll en samling i Jellyfin med det som snart försvinner",
+  "leaving.enable": "Skapa en samling i Jellyfin med det som snart försvinner",
   "leaving.name": "Samlingens namn",
   "leaving.hint": "Serier, säsonger och filmer som tas bort när väntetiden är slut, så att alla ser dem och hinner se klart eller behålla dem. Uppdateras efter varje schemalagd körning, för typer i läget Radera.",
   "settings.dailyTag": "Tagg för dagliga program (Sonarr)",
@@ -282,5 +282,6 @@
   "reason.daily": "Dagligt program: sedda avsnitt tas bort ett i taget ({count} klara)",
   "outcome.episodeDeleted": "avsnittsfilen raderad i Sonarr; avsnittet bevakas inte längre",
   "outcome.sharedFile": "Behålls: filen innehåller också ett avsnitt som inte är färdigsett",
-  "outcome.sameFile": "Togs bort med det tidigare avsnittet i samma fil"
+  "outcome.sameFile": "Togs bort med det tidigare avsnittet i samma fil",
+  "keptBy.arrTagNamed": "{app}-taggen ”{tag}”"
 }
