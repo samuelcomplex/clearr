@@ -151,6 +151,9 @@ public class ClearrSettings
     // ---- Root folders left out of cleanup (Sonarr/Radarr paths) ----
     public List<string> ExcludedRootFolders { get; set; } = new();
 
+    /// <summary>Ask for confirmation before Let go.</summary>
+    public bool ConfirmLetGo { get; set; } = true;
+
     /// <summary>Shows and movies let go from a kept root folder: the folder doesn't keep these (anything else still can).</summary>
     public List<string> RootFolderExceptions { get; set; } = new();
 

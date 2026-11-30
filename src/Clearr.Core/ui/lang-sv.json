@@ -340,9 +340,17 @@
   "keep.alsoKeepTitle": "{why}. Behåll den här också, så att den finns kvar även om det ändras.",
   "letgo.button": "Släpp",
   "letgo.title": "Gör ett undantag: behåll inte den här bara för att dess rotmapp behålls",
-  "letgo.confirm": "Släppa \"{name}\" från dess behållna rotmapp?\n\nRotmappen behåller allt i den. Att släppa den här gör ett undantag för bara den: från och med nu behandlas den som allt utanför mappen, så den kommer att TAS BORT när alla som började den har sett klart och väntetiden är slut. Allt annat i mappen behålls.\n\nAndra skydd gäller fortfarande (Behåll, en behåll-tagg, en favorit). Du kan ångra det när som helst med \"Ångra släpp\" eller Behåll.",
   "letgo.active": "Släppt från sin rotmapp",
   "letgo.activeTitle": "Rotmappen behålls, men den här är ett undantag och kan tas bort",
   "letgo.undo": "Ångra släpp",
-  "letgo.undoTitle": "Behåll den med resten av rotmappen igen"
+  "letgo.undoTitle": "Behåll den med resten av rotmappen igen",
+  "letgo.dialogTitle": "Släppa \"{name}\" från dess behållna rotmapp?",
+  "letgo.dialogBody": "Rotmappen behåller allt i den. Att släppa den här gör ett undantag för bara den: från och med nu behandlas den som allt utanför mappen, så den tas bort när alla som började den har sett klart och väntetiden är slut. Allt annat i mappen behålls.\n\nAndra skydd gäller fortfarande (Behåll, en behåll-tagg, en favorit). Du kan ångra det när som helst med \"Ångra släpp\" eller Behåll.",
+  "letgo.askLegend": "Fråga mig igen",
+  "letgo.askAlways": "Ja, varje gång",
+  "letgo.askSession": "Inte igen förrän jag stänger eller laddar om sidan",
+  "letgo.askNever": "Aldrig (slå på det igen i inställningarna)",
+  "letgo.cancel": "Avbryt",
+  "settings.confirmLetGo": "Fråga innan något släpps från en behållen rotmapp",
+  "tip.confirmLetGo": "Visar en bekräftelse som förklarar vad Släpp gör innan undantaget görs. Själva dialogen kan sluta fråga tills sidan stängs, eller för gott, vilket slår av det här."
 }

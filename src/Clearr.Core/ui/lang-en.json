@@ -340,9 +340,17 @@
   "keep.alsoKeepTitle": "{why}. Keep it here as well, so it stays kept even if that changes.",
   "letgo.button": "Let go",
   "letgo.title": "Make an exception: don't keep this one just because of its root folder",
-  "letgo.confirm": "Let \"{name}\" go from its kept root folder?\n\nThe root folder keeps everything in it. Letting this go makes an exception for just this one: from now on it's treated like anything outside the folder, so it will be REMOVED once everyone who started it has finished it and the grace period is over. Everything else in the folder stays kept.\n\nOther protections still apply (a Keep, a keep tag, a favourite). You can undo this any time with \"Undo let go\" or Keep.",
   "letgo.active": "Let go from its root folder",
   "letgo.activeTitle": "Its root folder is kept, but this one is an exception and can be removed",
   "letgo.undo": "Undo let go",
-  "letgo.undoTitle": "Keep it with the rest of its root folder again"
+  "letgo.undoTitle": "Keep it with the rest of its root folder again",
+  "letgo.dialogTitle": "Let \"{name}\" go from its kept root folder?",
+  "letgo.dialogBody": "The root folder keeps everything in it. Letting this go makes an exception for just this one: from now on it's treated like anything outside the folder, so it will be removed once everyone who started it has finished it and the grace period is over. Everything else in the folder stays kept.\n\nOther protections still apply (a Keep, a keep tag, a favourite). You can undo this any time with \"Undo let go\" or Keep.",
+  "letgo.askLegend": "Ask me again",
+  "letgo.askAlways": "Yes, every time",
+  "letgo.askSession": "Not again until I close or reload this page",
+  "letgo.askNever": "Never (turn it back on in Settings)",
+  "letgo.cancel": "Cancel",
+  "settings.confirmLetGo": "Ask before letting something go from a kept root folder",
+  "tip.confirmLetGo": "Shows a confirmation explaining what Let go does before it makes the exception. The dialog itself can stop asking until the page is closed, or for good, which turns this off."
 }

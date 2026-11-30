@@ -202,6 +202,9 @@ internal static class SafetyTests
         var envrSaved = envr.Settings.Get();
         envr.Settings.Save(envrSaved); // saving Settings keeps the exception
         Expect(envr.Settings.Get().RootFolderExceptions.SequenceEqual(new[] { kidsMovie.Id }), "Let go: the exception survives a settings save");
+        Expect(envr.Settings.Get().ConfirmLetGo, "Let go asks for confirmation by default");
+        RootFolders.SetException(envr.Settings, kidsMovie.Id, true, stopAsking: true);
+        Expect(!envr.Settings.Get().ConfirmLetGo, "\"Never ask again\" in the Let go dialog turns the confirmation off");
         RootFolders.SetException(envr.Settings, kidsMovie.Id, false);
         (_, letGoReport, _, _) = await envr.Engine.BuildAsync(default);
         Expect(letGoReport.Movies.Single() is { Kept: true, KeptBy: "Root folder", LetGo: false }, "Let go: undo puts it back under its root folder");

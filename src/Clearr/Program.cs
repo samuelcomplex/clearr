@@ -149,6 +149,7 @@ api.MapGet("/status", (HttpContext ctx, AuthService auth, SettingsStore st, Sche
         notice = st.Notice,
         problems = auth.IsAuthenticated(ctx) ? problems.All() : new(),
         language = s.Language,
+        confirmLetGo = s.ConfirmLetGo,
         https = new { active = hs.ActivePort.HasValue, port = hs.ActivePort, certificate = hs.Certificate, error = hs.Error, restartNeeded = st.Get().Https.Enabled != hs.ActivePort.HasValue || (hs.ActivePort.HasValue && st.Get().Https.Port != hs.ActivePort) },
     });
 });
@@ -402,7 +403,7 @@ api.MapPost("/letgo", async (HttpContext ctx, SettingsStore st, CancellationToke
         return Results.BadRequest(new { error = "id is required" });
     }
 
-    RootFolders.SetException(st, id, body?["letGo"]?.GetValue<bool>() ?? true);
+    RootFolders.SetException(st, id, body?["letGo"]?.GetValue<bool>() ?? true, body?["dontAskAgain"]?.GetValue<bool>() ?? false);
     return Results.Ok(new { ok = true });
 });
 

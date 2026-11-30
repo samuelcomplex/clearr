@@ -171,6 +171,7 @@
             check('leavingSoonCollection', 'leaving.enable', 'leaving.how') +
             '<label>' + e('leaving.name') + '<input name="leavingSoonName"></label>' +
             '<h3>' + e('roots.title') + '</h3><p class="cl-hint">' + e('roots.hint') + '</p><div data-el="roots" class="cl-users"></div>' +
+            check('confirmLetGo', 'settings.confirmLetGo', 'tip.confirmLetGo') +
 
             '<h2>' + e('settings.droppedOff') + '</h2>' +
             '<label>' + e('settings.inactiveDays') + info('tip.inactiveDays') + '<input name="inactiveDays" type="number" min="1"></label>' +
@@ -461,6 +462,38 @@
                 '<div class="cl-card-body"><p class="cl-reason' + (m.eligible ? ' cl-ok' : '') + '">' + (m.eligible ? '✓ ' : '') + esc(reason(m)) + '</p></div></div>';
         }
 
+        // The Let go confirmation, with a way to stop asking until the page is closed, or for good (undo in Settings).
+        function confirmLetGo(name) {
+            return new Promise(function (resolve) {
+                var wrap = document.createElement('div');
+                wrap.className = 'cl-modal-back';
+                wrap.innerHTML = '<div class="cl-modal" role="dialog" aria-modal="true" aria-labelledby="cl-letgo-title">' +
+                    '<h3 id="cl-letgo-title">' + e('letgo.dialogTitle', { name: name }) + '</h3>' +
+                    t('letgo.dialogBody').split('\n\n').map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
+                    '<fieldset class="cl-modal-skip"><legend>' + e('letgo.askLegend') + '</legend>' +
+                    '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="" checked> ' + e('letgo.askAlways') + '</label>' +
+                    '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="session"> ' + e('letgo.askSession') + '</label>' +
+                    '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="always"> ' + e('letgo.askNever') + '</label></fieldset>' +
+                    '<div class="cl-modal-buttons"><button type="button" class="cl-btn" data-answer="cancel">' + e('letgo.cancel') + '</button> ' +
+                    '<button type="button" class="cl-btn cl-danger" data-answer="ok">' + e('letgo.button') + '</button></div></div>';
+                root.appendChild(wrap);
+                var done = function (ok) {
+                    var picked = wrap.querySelector('input[name="cl-letgo-skip"]:checked');
+                    wrap.remove();
+                    document.removeEventListener('keydown', onKey);
+                    resolve({ ok: ok, skip: ok && picked ? picked.value : '' });
+                };
+                var onKey = function (ev) { if (ev.key === 'Escape') done(false); };
+                document.addEventListener('keydown', onKey);
+                wrap.addEventListener('click', function (ev) {
+                    if (ev.target === wrap) { done(false); return; }
+                    var a = ev.target.closest('[data-answer]');
+                    if (a) done(a.getAttribute('data-answer') === 'ok');
+                });
+                wrap.querySelector('[data-answer="cancel"]').focus();
+            });
+        }
+
         function bindList() {
             all('[data-el="list"] .cl-keep').forEach(function (b) {
                 b.addEventListener('click', function (ev) {
@@ -475,11 +508,14 @@
                 b.addEventListener('click', function (ev) {
                     ev.stopPropagation();
                     var letGo = b.getAttribute('data-letgo') === 'true';
-                    if (letGo && !confirm(t('letgo.confirm', { name: b.getAttribute('data-name') }))) return;
-                    b.disabled = true;
-                    api('letgo', 'POST', { id: b.getAttribute('data-id'), letGo: letGo })
-                        .then(function () { return loadReport(); })
-                        .catch(function (err) { b.disabled = false; alert(err.message); });
+                    var ask = letGo && state.status.confirmLetGo !== false && !state.skipLetGoConfirm;
+                    (ask ? confirmLetGo(b.getAttribute('data-name')) : Promise.resolve({ ok: true })).then(function (answer) {
+                        if (!answer.ok) return null;
+                        if (answer.skip === 'session') state.skipLetGoConfirm = true;
+                        b.disabled = true;
+                        return api('letgo', 'POST', { id: b.getAttribute('data-id'), letGo: letGo, dontAskAgain: answer.skip === 'always' })
+                            .then(function () { return answer.skip === 'always' ? loadStatus().then(loadReport) : loadReport(); });
+                    }).catch(function (err) { b.disabled = false; alert(err.message); });
                 });
             });
             all('[data-el="list"] .cl-card-head').forEach(function (h) {

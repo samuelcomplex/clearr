@@ -1053,9 +1053,14 @@ public static class RootFolders
     }
 
     /// <summary>Lets one show or movie go from a kept root folder (or takes the exception back).</summary>
-    public static void SetException(Clearr.Storage.SettingsStore store, string id, bool letGo)
+    public static void SetException(Clearr.Storage.SettingsStore store, string id, bool letGo, bool stopAsking = false)
     {
         var s = store.Get();
+        if (stopAsking)
+        {
+            s.ConfirmLetGo = false;
+        }
+
         s.RootFolderExceptions ??= new();
         s.RootFolderExceptions.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
         if (letGo)
