@@ -54,6 +54,10 @@ public abstract class ArrClientBase
         return $"Connected to {Name} {s.Str("version")}";
     }
 
+    /// <summary>All tag names set up in Sonarr/Radarr.</summary>
+    public async Task<List<string>> TagsAsync(CancellationToken ct) =>
+        (await TagLabelsAsync(ct)).Values.Where(t => t.Length > 0).OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+
     protected async Task<Dictionary<int, string>> TagLabelsAsync(CancellationToken ct) =>
         (await Api.GetAsync("api/v3/tag", ct)).Arr().ToDictionary(t => t.Int("id")!.Value, t => t.Str("label") ?? "");
 

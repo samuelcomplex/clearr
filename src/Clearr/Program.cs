@@ -345,6 +345,12 @@ api.MapGet("/summary", (ClearrEngine svc, SettingsStore st, Scheduler sch) =>
     return Results.Text(o.ToJsonString(), "application/json");
 });
 
+api.MapGet("/tags", async (HttpContext ctx, ClearrEngine svc) =>
+{
+    var (sonarr, radarr) = await svc.TagsAsync(ctx.RequestAborted);
+    return Results.Ok(new { sonarr, radarr });
+});
+
 api.MapGet("/rootfolders", async (HttpContext ctx, ClearrEngine svc) =>
 {
     var (sonarr, radarr) = await svc.RootFoldersAsync(ctx.RequestAborted);

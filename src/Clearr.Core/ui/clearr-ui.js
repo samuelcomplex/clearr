@@ -161,8 +161,8 @@
             '<label>' + e('settings.grace') + '<input name="graceDays" type="number" min="0"></label>' +
             '<label>' + e('settings.freeSpace') + '<input name="freeSpaceTargetGb" type="number" min="0"><span class="cl-hint">' + e('settings.freeSpaceHint') + '</span></label>' +
             check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin') +
-            '<label>' + e('settings.keepTag') + '<input name="keepTag"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
-            '<label>' + e('settings.dailyTag') + '<input name="dailyTag" placeholder="daily"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
+            '<label>' + e('settings.keepTag') + '<input name="keepTag" class="cl-tagbox" data-multi="1" autocomplete="off"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
+            '<label>' + e('settings.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
             check('keepFavorites', 'settings.keepFavorites') +
             check('leavingSoonCollection', 'leaving.enable') +
             '<label>' + e('leaving.name') + '<input name="leavingSoonName"><span class="cl-hint">' + e('leaving.hint') + '</span></label>' +
@@ -530,6 +530,8 @@
                 }).catch(function (err) { out.textContent = err.body && err.body.error === 'No notification target is set.' ? t('notify.noTarget') : err.message; out.className = 'cl-test-result cl-error'; });
             });
 
+            setupTagBoxes();
+
             el('exportBackup').addEventListener('click', function () {
                 api('backup').then(function (data) {
                     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -684,6 +686,67 @@
                 }
                 loadUsers(s.excludedUserIds || []);
                 loadRoots(s.excludedRootFolders || []);
+                loadTags();
+            });
+        }
+
+        // Tag suggestions from Sonarr and Radarr, shown under the tag fields while typing.
+        function loadTags() {
+            api('tags').then(function (r) {
+                var seen = {};
+                state.tags = (r.sonarr || []).map(function (x) { return { tag: x, from: 'Sonarr' }; })
+                    .concat((r.radarr || []).map(function (x) { return { tag: x, from: 'Radarr' }; }))
+                    .filter(function (x) { var k = x.tag.toLowerCase(); if (seen[k]) { seen[k].from = 'Sonarr, Radarr'; return false; } seen[k] = x; return true; })
+                    .sort(function (a, b) { return a.tag.localeCompare(b.tag); });
+            }).catch(function () { state.tags = []; });
+        }
+
+        function setupTagBoxes() {
+            all('.cl-tagbox').forEach(function (input) {
+                var box = document.createElement('div');
+                box.className = 'cl-suggest cl-hidden';
+                input.parentNode.insertBefore(box, input.nextSibling);
+                var multi = input.getAttribute('data-multi') === '1';
+                var current = function () {
+                    var parts = input.value.split(',');
+                    return { parts: parts, last: multi ? parts[parts.length - 1].trim() : input.value.trim() };
+                };
+                var choose = function (tag) {
+                    if (multi) {
+                        var parts = current().parts.slice(0, -1).map(function (p) { return p.trim(); }).filter(function (p) { return p; });
+                        parts.push(tag);
+                        input.value = parts.join(', ');
+                    } else input.value = tag;
+                    box.classList.add('cl-hidden');
+                    input.focus();
+                };
+                var show = function () {
+                    var c = current();
+                    var taken = c.parts.slice(0, -1).map(function (p) { return p.trim().toLowerCase(); });
+                    var q = c.last.toLowerCase();
+                    var hits = (state.tags || []).filter(function (x) {
+                        var k = x.tag.toLowerCase();
+                        return k.indexOf(q) >= 0 && taken.indexOf(k) < 0 && k !== q;
+                    }).slice(0, 8);
+                    box.innerHTML = hits.map(function (x) {
+                        return '<button type="button" class="cl-suggest-item" data-tag="' + esc(x.tag) + '">' + esc(x.tag) + ' <span class="cl-muted cl-small">' + esc(x.from) + '</span></button>';
+                    }).join('');
+                    box.classList.toggle('cl-hidden', !hits.length);
+                };
+                input.addEventListener('input', show);
+                input.addEventListener('focus', show);
+                input.addEventListener('blur', function () { setTimeout(function () { box.classList.add('cl-hidden'); }, 150); });
+                input.addEventListener('keydown', function (ev) {
+                    if (ev.key === 'Escape') box.classList.add('cl-hidden');
+                    if (ev.key === 'Enter' && !box.classList.contains('cl-hidden')) {
+                        var first = box.querySelector('.cl-suggest-item');
+                        if (first) { ev.preventDefault(); choose(first.getAttribute('data-tag')); }
+                    }
+                });
+                box.addEventListener('mousedown', function (ev) {
+                    var b = ev.target.closest('.cl-suggest-item');
+                    if (b) { ev.preventDefault(); choose(b.getAttribute('data-tag')); }
+                });
             });
         }
 

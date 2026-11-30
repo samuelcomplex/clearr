@@ -25,6 +25,7 @@ const answers = {
   ],
   settings: { settings: { showsMode: "DryRun", moviesMode: "Delete", language: "", sonarr: { url: "", apiKey: "" }, radarr: { url: "", apiKey: "" }, jellyfin: { url: "", apiKey: "" }, https: { enabled: false, port: 8586 }, excludedUserIds: ["x3", "gone"], excludedRootFolders: ["/KIDS"], notifications: { ntfyUrl: "" }, debugLogging: true }, hasPassword: false, apiKey: "k" },
   users: [{ id: "u1", name: "Anna" }, ...Array.from({ length: 24 }, (_, i) => ({ id: "x" + i, name: "Guest " + String(i).padStart(2, "0") }))],
+  tags: { sonarr: ["keep", "4K", "daily"], radarr: ["4k", "kids"] },
   rootfolders: { sonarr: ["/tv/", "/kids/"], radarr: ["/movies"] },
   "logs?lines=1000": { files: [{ name: "clearr.txt", size: 2048 }], lines: ["2026-11-26 10:00:00.000|Warn|Engine|Sonarr <script>bad()</script> slow", "   at Something.Trace()"] },
 };
@@ -78,6 +79,11 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   const saved = bodies.settings && bodies.settings.settings.excludedUserIds;
   check(ok1 && saved && saved.join() === "x3,u1", `${tag}: ignored users: listed with remove buttons, added from a drop-down, saved`);
   check(seen.movies.text.includes(L["requested.by"] + " Bjorn <i>") && text.includes(L["stats.requestsLine"].replace("{name}", "Bjorn <i>").replace("{count}", "1").replace("{finished}", "1")), `${tag}: who requested it, on the item and in Statistics`);
+  const kt = root.querySelector('input[name="keepTag"]');
+  kt.value = "keep, k"; kt.dispatchEvent(new w.Event("input"));
+  const sugg = [...kt.parentNode.querySelectorAll(".cl-suggest-item")].map((b) => b.getAttribute("data-tag"));
+  kt.parentNode.querySelector('.cl-suggest-item[data-tag="kids"]').dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true }));
+  check(sugg.join() === "4K,kids" && kt.value === "keep, kids", `${tag}: tag suggestions from Sonarr and Radarr complete the last tag`);
   const prob = root.querySelector('[data-el="problems"]');
   check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);

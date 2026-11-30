@@ -425,6 +425,28 @@ public sealed class ClearrEngine : IDisposable
         }
     }
 
+    /// <summary>Tags from Sonarr and Radarr (empty when not connected), for suggestions in Settings.</summary>
+    public async Task<(List<string> Sonarr, List<string> Radarr)> TagsAsync(CancellationToken ct)
+    {
+        var s = _settings();
+        async Task<List<string>> Get(Func<Task<List<string>>> load)
+        {
+            try
+            {
+                return await load();
+            }
+            catch (Exception ex) when (ex is ApiException or ArgumentException)
+            {
+                _log.LogDebug("Tags not available: {Message}", ex.Message);
+                return new();
+            }
+        }
+
+        var sonarr = s.Sonarr.IsConfigured ? Get(() => new SonarrClient(_http.CreateClient("clearr"), s.Sonarr).TagsAsync(ct)) : Task.FromResult(new List<string>());
+        var radarr = s.Radarr.IsConfigured ? Get(() => new RadarrClient(_http.CreateClient("clearr"), s.Radarr).TagsAsync(ct)) : Task.FromResult(new List<string>());
+        return (await sonarr, await radarr);
+    }
+
     /// <summary>Root folders from Sonarr and Radarr (empty when not connected), for the Settings page.</summary>
     public async Task<(List<string> Sonarr, List<string> Radarr)> RootFoldersAsync(CancellationToken ct)
     {

@@ -301,6 +301,8 @@ internal static class SafetyTests
         var (_, tagReport, _, _) = await envt.Engine.BuildAsync(default);
         Expect(tagReport.Shows.Single(x => x.Name == "UHD Show").KeptBy == "Sonarr tag 4K" && tagReport.Movies.Single().KeptBy == "Jellyfin tag", "Keep tags: a Sonarr or Jellyfin tag matching any of them keeps the item");
         await envt.Engine.SetKeepAsync(plain.Id, "show", true, default);
+        var (sTags, rTags) = await envt.Engine.TagsAsync(default);
+        Expect(sTags.Contains("4K") && sTags.Contains("keep") && rTags.Count == 0, "Tag suggestions: Sonarr's and Radarr's tags are listed");
         Expect(bt.World.SonarrTags.ContainsValue("keep") && !bt.World.SonarrTags.ContainsValue("keep, 4k"), "Keep tags: the Keep button tags Sonarr with the first one");
         await envt.Engine.CleanupAsync(false, true, default);
         Expect(bt.World.EpisodeFiles.Any(f => f.SeriesId == uhd.SonarrId) && bt.World.RadarrMovies[uhdMovie.RadarrId!.Value]["movieFile"] != null, "Keep tags: a real cleanup leaves 4k-tagged items alone");

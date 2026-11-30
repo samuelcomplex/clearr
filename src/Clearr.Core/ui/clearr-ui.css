@@ -113,3 +113,8 @@
 .clearr .cl-problems-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .clearr .cl-problems ul { margin: 6px 0 0; padding-left: 18px; }
 .clearr .cl-problems li { margin: 3px 0; }
+
+.clearr label:has(> .cl-tagbox) { position: relative; }
+.clearr .cl-suggest { position: absolute; z-index: 20; left: 0; right: 0; max-width: 420px; background: var(--cl-panel-2); border: 1px solid var(--cl-border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); padding: 4px 0; }
+.clearr .cl-suggest-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--cl-text); padding: 6px 10px; cursor: pointer; font: inherit; }
+.clearr .cl-suggest-item:hover { background: var(--cl-panel); }
