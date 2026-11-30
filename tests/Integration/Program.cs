@@ -340,8 +340,18 @@ if (seerr != null)
 
 // Daily shows use Sonarr's episode list and per-episode unmonitoring.
 var sc = new Clearr.Clients.SonarrClient(new HttpClient(), new ConnectionSettings { Url = sonarrUrl, ApiKey = sonarrKey });
-var sEps = await sc.EpisodesAsync(seriesId, default);
-var s2e = sEps.FirstOrDefault(e => e.Season == 2 && e.FileId != null);
+// Sonarr rescans the show after the deletions above, and its episode list can briefly lack file ids meanwhile.
+// (Clearr itself then just skips the episode until the next run.)
+Clearr.Clients.SonarrClient.SonarrEpisode? s2e = null;
+for (var i = 0; i < 20 && s2e == null; i++)
+{
+    s2e = (await sc.EpisodesAsync(seriesId, default)).FirstOrDefault(e => e.Season == 2 && e.FileId != null);
+    if (s2e == null)
+    {
+        await Task.Delay(3000);
+    }
+}
+
 Expect(s2e != null, "Sonarr episode list: season 2's episode has its file id");
 if (s2e != null)
 {
