@@ -89,6 +89,9 @@
     function fmtDate(d) { if (!d) return ''; var x = new Date(d); return isNaN(x) ? '' : x.toLocaleString(current); }
     function e(key, args) { return esc(t(key, args)); }
 
+    /** An ⓘ that explains something on hover, or on tap/focus on touch screens (clicking it never ticks a box; see mount). */
+    function infoTip(key) { return key ? ' <span class="cl-info" tabindex="0" role="note" aria-label="' + e(key) + '" data-tip="' + e(key) + '">ⓘ</span>' : ''; }
+
     function template(host) {
         var app = host === 'app';
         var conn = function (svc, title, note, ph, keyHint) {
@@ -98,11 +101,10 @@
                 '<label>' + e('settings.apiKey') + '<input name="' + svc + '.apiKey" type="password" placeholder="' + e(keyHint) + '"></label>' +
                 '<button type="button" class="cl-btn cl-small cl-test" data-test="' + svc + '">' + e('settings.test') + '</button><span class="cl-test-result"></span></div>';
         };
-        var check = function (name, key) { return '<label class="cl-check"><input type="checkbox" name="' + name + '"> ' + e(key) + '</label>'; };
-        // An ⓘ that explains a setting on hover, or on tap/focus on touch screens.
-        var info = function (key) { return ' <span class="cl-info" tabindex="0" role="note" aria-label="' + e(key) + '" data-tip="' + e(key) + '">ⓘ</span>'; };
+        var info = infoTip;
+        var check = function (name, key, tip) { return '<label class="cl-check"><input type="checkbox" name="' + name + '"> ' + e(key) + info(tip) + '</label>'; };
         var modeSelect = function (name, labelKey) {
-            return '<label>' + e(labelKey) + '<select name="' + name + '">' +
+            return '<label>' + e(labelKey) + info('tip.mode') + '<select name="' + name + '">' +
                 ['Off', 'DryRun', 'Delete'].map(function (m) { return '<option value="' + m + '">' + e('modeOption.' + m) + '</option>'; }).join('') + '</select></label>';
         };
         var time = function (name) { return app ? '<label>' + e('settings.dailyRunAt') + '<input name="' + name + '" type="time"></label>' : ''; };
@@ -142,41 +144,40 @@
             conn('sonarr', 'Sonarr', 'settings.forShows', 'http://192.168.1.6:8989', 'settings.arrKeyHint') +
             conn('radarr', 'Radarr', 'settings.forMovies', 'http://192.168.1.6:7878', 'settings.arrKeyHint') +
             conn('seerr', 'Seerr', 'settings.seerrNote', 'http://192.168.1.6:5055', 'settings.seerrKeyHint') +
-            check('waitForRequester', 'settings.waitForRequester') + '<span class="cl-hint">' + e('settings.waitForRequesterHint') + '</span>' +
+            check('waitForRequester', 'settings.waitForRequester', 'tip.waitForRequester') +
             '<p class="cl-hint">' + e('settings.arrHint') + '</p>' +
-            (app ? '' : check('allowDirectDelete', 'settings.allowDirectDelete') + '<p class="cl-hint">' + e('settings.allowDirectDeleteHint') + '</p>') +
+            (app ? '' : check('allowDirectDelete', 'settings.allowDirectDelete', 'tip.allowDirectDelete')) +
 
             '<h2>' + e('settings.cleanup') + '</h2>' +
             '<p class="cl-hint">' + e(app ? 'settings.modesHint' : 'settings.modesHintPlugin') + '</p>' +
             '<h3>' + e('nav.shows') + '</h3>' +
             modeSelect('showsMode', 'settings.mode') + time('showsScheduleTime') +
-            check('deleteSeasons', 'settings.deleteSeasons') +
-            check('deleteShows', 'settings.deleteShows') +
-            check('requireEndedForShowDelete', 'settings.requireEnded') +
-            check('protectLatestSeasonOfContinuing', 'settings.protectLatest') +
-            check('includeSpecials', 'settings.includeSpecials') +
+            check('deleteSeasons', 'settings.deleteSeasons', 'tip.deleteSeasons') +
+            check('deleteShows', 'settings.deleteShows', 'tip.deleteShows') +
+            check('requireEndedForShowDelete', 'settings.requireEnded', 'tip.requireEnded') +
+            check('protectLatestSeasonOfContinuing', 'settings.protectLatest', 'tip.protectLatest') +
+            check('includeSpecials', 'settings.includeSpecials', 'tip.includeSpecials') +
             '<h3>' + e('nav.movies') + '</h3>' +
             modeSelect('moviesMode', 'settings.mode') + time('moviesScheduleTime') +
             (app ? '<p class="cl-hint">' + e('settings.timeZoneHint') + '</p>' : '') +
             '<h3>' + e('settings.both') + '</h3>' +
-            '<label>' + e('settings.maxGb') + '<input name="maxDeleteGbPerRun" type="number" min="0"><span class="cl-hint">' + e('settings.maxGbHint') + '</span></label>' +
-            '<label>' + e('settings.grace') + '<input name="graceDays" type="number" min="0"></label>' +
-            '<label>' + e('settings.freeSpace') + '<input name="freeSpaceTargetGb" type="number" min="0"><span class="cl-hint">' + e('settings.freeSpaceHint') + '</span></label>' +
-            check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin') +
-            '<label>' + e('settings.keepTag') + '<input name="keepTag" class="cl-tagbox" data-multi="1" autocomplete="off"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
-            '<label>' + e('settings.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
-            check('keepFavorites', 'settings.keepFavorites') +
-            // The ⓘ sits outside the label, so tapping it doesn't tick the box.
-            '<div class="cl-check-row"><label class="cl-check"><input type="checkbox" name="leavingSoonCollection"> ' + e('leaving.enable') + '</label>' + info('leaving.how') + '</div>' +
-            '<label>' + e('leaving.name') + '<input name="leavingSoonName"><span class="cl-hint">' + e('leaving.hint') + '</span></label>' +
+            '<label>' + e('settings.maxGb') + info('tip.maxGb') + '<input name="maxDeleteGbPerRun" type="number" min="0"><span class="cl-hint">' + e('settings.maxGbHint') + '</span></label>' +
+            '<label>' + e('settings.grace') + info('tip.grace') + '<input name="graceDays" type="number" min="0"></label>' +
+            '<label>' + e('settings.freeSpace') + info('tip.freeSpace') + '<input name="freeSpaceTargetGb" type="number" min="0"><span class="cl-hint">' + e('settings.freeSpaceHint') + '</span></label>' +
+            check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin', 'tip.refreshJellyfin') +
+            '<label>' + e('settings.keepTag') + info('tip.keepTags') + '<input name="keepTag" class="cl-tagbox" data-multi="1" autocomplete="off"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
+            '<label>' + e('settings.dailyTag') + info('tip.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
+            check('keepFavorites', 'settings.keepFavorites', 'tip.keepFavorites') +
+            check('leavingSoonCollection', 'leaving.enable', 'leaving.how') +
+            '<label>' + e('leaving.name') + '<input name="leavingSoonName"></label>' +
             '<h3>' + e('roots.title') + '</h3><p class="cl-hint">' + e('roots.hint') + '</p><div data-el="roots" class="cl-users"></div>' +
 
             '<h2>' + e('settings.droppedOff') + '</h2>' +
-            '<label>' + e('settings.inactiveDays') + '<input name="inactiveDays" type="number" min="1"></label>' +
-            '<label>' + e('settings.sampledMax') + '<input name="sampledMaxEpisodes" type="number" min="0"><span class="cl-hint">' + e('settings.sampledHint') + '</span></label>' +
-            check('abandonedUsersBlockCleanup', 'settings.abandonedBlock') +
+            '<label>' + e('settings.inactiveDays') + info('tip.inactiveDays') + '<input name="inactiveDays" type="number" min="1"></label>' +
+            '<label>' + e('settings.sampledMax') + info('tip.sampled') + '<input name="sampledMaxEpisodes" type="number" min="0"></label>' +
+            check('abandonedUsersBlockCleanup', 'settings.abandonedBlock', 'tip.abandoned') +
 
-            '<h2>' + e('settings.users') + '</h2><p class="cl-hint">' + e('settings.usersHint') + '</p><div data-el="users" class="cl-users"></div>' +
+            '<h2>' + e('settings.users') + info('tip.users') + '</h2><p class="cl-hint">' + e('settings.usersHint') + '</p><div data-el="users" class="cl-users"></div>' +
 
             '<h2>' + e('notify.heading') + '</h2><p class="cl-hint">' + e('notify.hint') + '</p>' +
             '<label>' + e('notify.ntfyUrl') + '<input name="notifications.ntfyUrl" placeholder="https://ntfy.sh/my-clearr"></label>' +
@@ -193,7 +194,7 @@
             (app ? '<h2>' + e('settings.general') + '</h2>' +
                 '<label>' + e('settings.language') + '<select name="language"><option value="">' + e('settings.languageAuto') + '</option>' +
                 Object.keys(LANGUAGES).map(function (c) { return '<option value="' + c + '">' + esc(LANGUAGES[c]) + '</option>'; }).join('') + '</select></label>' +
-                check('debugLogging', 'settings.debugLogging') + '<span class="cl-hint">' + e('settings.debugLoggingHint') + '</span>' : '') +
+                check('debugLogging', 'settings.debugLogging', 'tip.debugLogging') : '') +
 
             (app ? '<h2>' + e('settings.security') + '</h2><p class="cl-hint" data-el="pwState"></p>' +
                 '<label>' + e('settings.newPassword') + '<input data-el="newPassword" type="password" autocomplete="new-password" placeholder="' + e('settings.newPasswordPlaceholder') + '"></label>' +
@@ -223,6 +224,18 @@
     }
 
     function mount(root, opts) {
+        // An ⓘ inside a label would tick its box or focus its field; keep the tap on the ⓘ so its explanation shows.
+        root.addEventListener('click', function (ev) {
+            var tip = ev.target.closest && ev.target.closest('.cl-info');
+            if (tip) { ev.preventDefault(); tip.focus(); }
+        });
+        // Open the explanation towards the side with more room, so it never runs off the screen.
+        var placeTip = function (ev) {
+            var tip = ev.target.closest && ev.target.closest('.cl-info');
+            if (tip) tip.classList.toggle('cl-tip-left', tip.getBoundingClientRect().left > window.innerWidth / 2);
+        };
+        root.addEventListener('mouseover', placeTip);
+        root.addEventListener('focusin', placeTip);
         var host = opts.host || 'app';
         var api = opts.api;
         var state = { status: null, report: null, page: 'shows', open: {}, settings: null, users: [], excluded: [] };
@@ -274,7 +287,7 @@
             var box = el('problems');
             box.classList.toggle('cl-hidden', !list.length);
             if (!list.length) { box.innerHTML = ''; return; }
-            box.innerHTML = '<div class="cl-problems-head"><strong>' + e('problems.title') + '</strong> ' +
+            box.innerHTML = '<div class="cl-problems-head"><strong>' + e('problems.title') + infoTip('tip.problems') + '</strong> ' +
                 '<button type="button" class="cl-btn cl-small" data-el="dismissProblems">' + e('problems.dismiss') + '</button></div><ul>' +
                 list.slice(0, 10).map(function (p) {
                     var when = p.count > 1 ? t('problems.times', { count: p.count }) + ' ' + fmtDate(p.at) : fmtDate(p.at);
@@ -329,7 +342,9 @@
             if (u.status === 'Finished') text += ' ✓';
             else if (u.status === 'InProgress' && counts) text += ' ' + u.watched + '/' + u.total;
             if (u.flags.length) text += ' · ' + esc(u.flags.map(flagLabel).join(', '));
+            var flagTips = u.flags.map(function (f) { return t(f === 'MidEpisode' && state.page === 'movies' ? 'flagTip.MidMovie' : 'flagTip.' + f); });
             var title = t('status.' + u.status) + (u.lastEpisode ? ' — ' + t('chip.last', { episode: u.lastEpisode }) : '') + (u.lastActivity ? ' ' + t('chip.on', { date: fmtDate(u.lastActivity) }) : '');
+            if (flagTips.length) title += '\n' + flagTips.join('\n');
             return '<span class="' + cls + '" title="' + esc(title) + '">' + text + '</span>';
         }
 

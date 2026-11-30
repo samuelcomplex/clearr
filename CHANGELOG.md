@@ -42,6 +42,9 @@ The first public release.
 - Shows who requested each show, season and movie, in the library, History, notifications and Statistics; optionally waits until the requester has finished it.
 - Optional Jellyseerr/Overseerr connection: removed shows and movies are removed there too, so they can be requested again.
 
+### Help
+- ⓘ icons explain the settings that tend to surprise (modes, the show rules, grace period, limits, free-space target, tags, favourites, dropped-off viewers, ignored users, Seerr requesters, Leaving soon) on hover or tap; long help texts moved into them. Viewer flags explain themselves on hover.
+
 ### Problems
 - Problems from background runs show at the top of every page (stopped runs, unreachable services, failed removals or notifications, collection and free-space errors) until dismissed.
 
@@ -55,7 +58,7 @@ The first public release.
 ### Keeping
 - Ignored users are picked from a drop-down and listed with a remove button, so long user lists stay manageable.
 - Several Keep tags, separated by commas (`keep, 4k`), with suggestions from Sonarr's and Radarr's tags while typing.
-- Optional **Leaving soon** collection (an ⓘ next to the setting explains when it appears and what's in it) in Jellyfin with everything that will go once its grace period ends.
+- Optional **Leaving soon** collection in Jellyfin with everything that will go once its grace period ends.
 - Favourites in Jellyfin are kept automatically (Keep favourites, on by default).
 - Daily shows: with a Sonarr tag of your choice, news and talk shows lose each episode once everyone who started it has seen it.
 - Optional free-space target: only clean up drives that are running low, longest-finished first, stopping once there's enough room.
