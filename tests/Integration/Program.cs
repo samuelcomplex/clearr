@@ -224,8 +224,14 @@ if (!string.IsNullOrEmpty(seerrUrl))
     seerrKey = (await seerr.GetFromJsonAsync<JsonObject>("api/v1/settings/main"))!["apiKey"]!.GetValue<string>();
     var seerrClient = new Clearr.Clients.SeerrClient(new HttpClient(), new ConnectionSettings { Url = seerrUrl, ApiKey = seerrKey });
     var seerrTest = await seerrClient.TestAsync(default);
+    // A request for something not in the library (no Radarr is set up in Seerr, so it just stays a request).
+    var req = await seerr.PostAsJsonAsync("api/v1/request", new { mediaType = "movie", mediaId = 550 });
+    Console.WriteLine($"  Seerr request for TMDB 550: {(int)req.StatusCode}");
     var requests = await seerrClient.RequestsAsync(default);
-    Console.WriteLine($"  Seerr requests: {requests.Count}");
+    var fight = requests.FirstOrDefault(r => r.Tmdb == 550);
+    Expect(fight != null && fight.Type == "movie" && fight.Names.Contains("anna", StringComparer.OrdinalIgnoreCase)
+        && string.Equals((fight.JellyfinUserId ?? "").Replace("-", "", StringComparison.Ordinal), annaId.Replace("-", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase),
+        $"Seerr: Clearr reads requests with the requester's Jellyfin account ({requests.Count} requests)");
     Expect(seerrTest.StartsWith("Connected to Seerr", StringComparison.Ordinal), "Seerr: Clearr's Test works with the API key (" + seerrTest + ")");
 }
 
