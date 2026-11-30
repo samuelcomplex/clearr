@@ -47,6 +47,10 @@ public static class Notifier
         {
             var what = a.SeasonName is { Length: > 0 } ? a.Title + " – " + a.SeasonName : a.Title;
             var line = T("action." + a.Action) + ": " + what + (a.Bytes > 0 ? " (" + Size(a.Bytes) + ")" : "");
+            if (a.Parts.FirstOrDefault(p => p.Code == "outcome.requestedBy") is Msg requested)
+            {
+                line += " · " + Messages.Render(requested, language);
+            }
             if (a.Action == "Failed")
             {
                 line += " · " + (a.Parts.Count > 0 ? Messages.Render(a.Parts, language) : a.Detail);

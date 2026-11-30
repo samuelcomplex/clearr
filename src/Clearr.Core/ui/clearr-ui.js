@@ -140,6 +140,7 @@
             conn('sonarr', 'Sonarr', 'settings.forShows', 'http://192.168.1.6:8989', 'settings.arrKeyHint') +
             conn('radarr', 'Radarr', 'settings.forMovies', 'http://192.168.1.6:7878', 'settings.arrKeyHint') +
             conn('seerr', 'Seerr', 'settings.seerrNote', 'http://192.168.1.6:5055', 'settings.seerrKeyHint') +
+            check('waitForRequester', 'settings.waitForRequester') + '<span class="cl-hint">' + e('settings.waitForRequesterHint') + '</span>' +
             '<p class="cl-hint">' + e('settings.arrHint') + '</p>' +
             (app ? '' : check('allowDirectDelete', 'settings.allowDirectDelete') + '<p class="cl-hint">' + e('settings.allowDirectDeleteHint') + '</p>') +
 
@@ -393,18 +394,25 @@
             return '';
         }
 
+        function requested(list) {
+            if (!list || !list.length) return '';
+            return '<div class="cl-muted cl-small cl-requested">' + e('requested.by') + ' ' + list.map(function (q) {
+                return esc(q.name) + (q.finished ? ' <span class="cl-ok" title="' + e('requested.finished') + '">✓</span>' : '');
+            }).join(', ') + '</div>';
+        }
+
         function showCard(s) {
             var readySeasons = s.seasons.filter(function (x) { return x.eligible; }).length;
             var pill = s.eligible ? '<span class="cl-pill cl-pill-ready">' + e('pill.showReady') + '</span>'
                 : readySeasons ? '<span class="cl-pill cl-pill-partial">' + e(readySeasons > 1 ? 'pill.seasonsReady' : 'pill.seasonReady', { count: readySeasons }) + '</span>' : '';
             var rows = s.seasons.map(function (x) {
-                return '<tr><td>' + esc(x.name) + '<div class="cl-muted cl-small">' + e('library.episodes', { count: x.episodeCount }) + '</div></td>' +
+                return '<tr><td>' + esc(x.name) + '<div class="cl-muted cl-small">' + e('library.episodes', { count: x.episodeCount }) + '</div>' + requested(x.requestedBy) + '</td>' +
                     '<td><div class="cl-chips">' + chips(x.users, true) + '</div></td>' +
                     '<td class="cl-reason' + (x.eligible ? ' cl-ok' : '') + '">' + (x.eligible ? '✓ ' : '') + esc(reason(x)) + '</td>' +
                     '<td>' + (s.kept ? '<span class="cl-muted cl-small">' + e('keep.showKept') + '</span>' : keepBtn(x.seasonId, 'season', x.kept, x.keptBy)) + '</td></tr>';
             }).join('');
             return '<div class="cl-card' + (state.open[s.showId] ? ' cl-open' : '') + '" data-id="' + esc(s.showId) + '">' +
-                '<div class="cl-card-head"><div class="cl-name">' + esc(s.name) + '<span class="cl-sub">' + esc(!s.status ? t('showStatus.unknown') : has('showStatus.' + s.status) ? t('showStatus.' + s.status) : s.status) + ' · ' + e('library.episodes', { count: s.episodeCount }) + '</span></div>' +
+                '<div class="cl-card-head"><div class="cl-name">' + esc(s.name) + '<span class="cl-sub">' + esc(!s.status ? t('showStatus.unknown') : has('showStatus.' + s.status) ? t('showStatus.' + s.status) : s.status) + ' · ' + e('library.episodes', { count: s.episodeCount }) + '</span>' + requested(s.requestedBy) + '</div>' +
                 '<div class="cl-chips">' + chips(s.users, true) + '</div>' + viaPill(s, 'Sonarr') + pill + keepBtn(s.showId, 'show', s.kept, s.keptBy) + '</div>' +
                 '<div class="cl-card-body"><p class="cl-reason' + (s.eligible ? ' cl-ok' : '') + '"><b>' + e('library.wholeShow') + '</b> ' + esc(reason(s)) + '</p>' +
                 '<table class="cl-table"><thead><tr><th>' + e('library.season') + '</th><th>' + e('library.viewers') + '</th><th>' + e('library.cleanup') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
@@ -413,7 +421,7 @@
         function movieCard(m) {
             var pill = m.eligible ? '<span class="cl-pill cl-pill-ready">' + e('pill.ready') + '</span>' : '';
             return '<div class="cl-card' + (state.open[m.movieId] ? ' cl-open' : '') + '" data-id="' + esc(m.movieId) + '">' +
-                '<div class="cl-card-head"><div class="cl-name">' + esc(m.name) + (m.year ? '<span class="cl-sub">' + esc(m.year) + '</span>' : '') + '</div>' +
+                '<div class="cl-card-head"><div class="cl-name">' + esc(m.name) + (m.year ? '<span class="cl-sub">' + esc(m.year) + '</span>' : '') + requested(m.requestedBy) + '</div>' +
                 '<div class="cl-chips">' + chips(m.users, false) + '</div>' + viaPill(m, 'Radarr') + pill + keepBtn(m.movieId, 'movie', m.kept, m.keptBy) + '</div>' +
                 '<div class="cl-card-body"><p class="cl-reason' + (m.eligible ? ' cl-ok' : '') + '">' + (m.eligible ? '✓ ' : '') + esc(reason(m)) + '</p></div></div>';
         }
@@ -608,9 +616,21 @@
                     .filter(function (x) { return x.n > 0; })
                     .sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); })
                     .slice(0, 10);
-                el('dropped').innerHTML = rows.length
+                var asked = {};
+                r.shows.concat(r.movies).forEach(function (x) {
+                    (x.requestedBy || []).forEach(function (q) {
+                        var a = asked[q.name] || (asked[q.name] = { count: 0, finished: 0 });
+                        a.count++;
+                        if (q.finished) a.finished++;
+                    });
+                });
+                var askers = Object.keys(asked).sort(function (a, b) { return asked[b].count - asked[a].count || a.localeCompare(b); });
+                var reqHtml = askers.length ? '<h3>' + e('stats.requests') + '</h3><ul>' + askers.slice(0, 15).map(function (n) {
+                    return '<li>' + e('stats.requestsLine', { name: n, count: asked[n].count, finished: asked[n].finished }) + '</li>';
+                }).join('') + '</ul>' : '';
+                el('dropped').innerHTML = (rows.length
                     ? '<table class="cl-table"><tbody>' + rows.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + e('stats.droppedBy', { count: x.n }) + '</td></tr>'; }).join('') + '</tbody></table>'
-                    : '<p class="cl-muted">' + e('stats.droppedNone') + '</p>';
+                    : '<p class="cl-muted">' + e('stats.droppedNone') + '</p>') + reqHtml;
             };
             if (state.report) drawDropped(state.report);
             else api('report').then(function (r) { state.report = r; drawDropped(r); }).catch(function (err) { el('dropped').textContent = err.message; });

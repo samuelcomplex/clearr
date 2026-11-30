@@ -39,6 +39,7 @@ The first public release.
 - FAQ: how to use Sonarr's and Radarr's Recycling Bin as an undo for removals.
 
 ### Seerr
+- Shows who requested each show, season and movie, in the library, History, notifications and Statistics; optionally waits until the requester has finished it.
 - Optional Jellyseerr/Overseerr connection: removed shows and movies are removed there too, so they can be requested again.
 
 ### Problems

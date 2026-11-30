@@ -162,6 +162,9 @@ public class ClearrSettings
 
     public string LeavingSoonName { get; set; } = "Leaving soon";
 
+    /// <summary>With Seerr: never remove something until whoever requested it has finished it.</summary>
+    public bool WaitForRequester { get; set; }
+
     // ---- Notifications ----
     public NotificationSettings Notifications { get; set; } = new();
 

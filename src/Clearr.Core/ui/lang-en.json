@@ -306,5 +306,13 @@
   "notify.language": "Language of the messages",
   "notify.languageAutoApp": "Same as Clearr's language",
   "notify.languageAutoPlugin": "Jellyfin server's display language",
-  "problem.leavingSoonNotAdded": "Jellyfin didn't add {count} items to the Leaving soon collection"
+  "problem.leavingSoonNotAdded": "Jellyfin didn't add {count} items to the Leaving soon collection",
+  "block.requester": "Waiting for {names}, who requested it",
+  "outcome.requestedBy": "requested by {names}",
+  "requested.by": "Requested by",
+  "requested.finished": "finished",
+  "settings.waitForRequester": "Wait for whoever requested it in Seerr",
+  "settings.waitForRequesterHint": "Nothing is removed until everyone who requested it (that season, for season requests) has finished it, even if everyone else is done. A requester who hasn't started yet counts as not finished. Needs the Seerr connection; Seerr users are matched to Jellyfin users by their Jellyfin account, or by name.",
+  "stats.requests": "Requests",
+  "stats.requestsLine": "{name}: {count} requested, {finished} finished"
 }

@@ -306,5 +306,13 @@
   "notify.language": "Meddelandenas språk",
   "notify.languageAutoApp": "Samma som Clearrs språk",
   "notify.languageAutoPlugin": "Jellyfin-serverns visningsspråk",
-  "problem.leavingSoonNotAdded": "Jellyfin lade inte till {count} objekt i samlingen med det som snart försvinner"
+  "problem.leavingSoonNotAdded": "Jellyfin lade inte till {count} objekt i samlingen med det som snart försvinner",
+  "block.requester": "Väntar på {names}, som önskade det",
+  "outcome.requestedBy": "önskad av {names}",
+  "requested.by": "Önskad av",
+  "requested.finished": "klar",
+  "settings.waitForRequester": "Vänta på den som önskade det i Seerr",
+  "settings.waitForRequesterHint": "Inget tas bort förrän alla som önskade det (den säsongen, för säsongsönskemål) har sett klart, även om alla andra är klara. Den som inte har börjat räknas som inte klar. Kräver Seerr-anslutningen; Seerr-användare kopplas till Jellyfin-användare via sitt Jellyfin-konto, eller via namnet.",
+  "stats.requests": "Önskemål",
+  "stats.requestsLine": "{name}: {count} önskade, {finished} färdigsedda"
 }

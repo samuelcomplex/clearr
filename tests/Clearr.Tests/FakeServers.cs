@@ -57,6 +57,9 @@ public class FakeWorld
 
     public List<int> SeerrDeleted { get; } = new();
 
+    /// <summary>Seerr requests: type "movie"/"tv", TMDB/TVDB ids, seasons, the requester's Jellyfin id (or null) and name, status (3 = declined).</summary>
+    public List<(string Type, int? Tmdb, int? Tvdb, int[] Seasons, string? JellyfinUserId, string Name, int Status)> SeerrRequests { get; } = new();
+
     /// <summary>Drives reported by /api/v3/diskspace (both Sonarr and Radarr).</summary>
     public List<(string Path, long Free)> Disks { get; } = new() { ("/", 500L * 1073741824) };
 
@@ -101,6 +104,25 @@ public static class FakeServers
                 : Results.Ok(new { id = tmdb }));
         }
 
+        app.MapGet("/seerr/api/v1/request", (HttpContext c, int take, int skip) =>
+        {
+            if (!SeerrAuth(c))
+            {
+                return Results.StatusCode(403);
+            }
+
+            var page = w.SeerrRequests.Skip(skip).Take(take).Select((r, i) => new
+            {
+                id = skip + i + 1,
+                status = r.Status,
+                type = r.Type,
+                media = new { tmdbId = r.Tmdb, tvdbId = r.Tvdb, mediaType = r.Type },
+                seasons = r.Seasons.Select(n => new { seasonNumber = n }),
+                requestedBy = new { id = 100 + i, displayName = r.Name, username = (string?)null, jellyfinUsername = r.JellyfinUserId != null ? r.Name : null, jellyfinUserId = r.JellyfinUserId },
+                createdAt = "2026-11-01T10:00:00.000Z",
+            });
+            return Results.Json(new { pageInfo = new { pages = (w.SeerrRequests.Count + take - 1) / Math.Max(1, take), pageSize = take, results = w.SeerrRequests.Count, page = skip / Math.Max(1, take) + 1 }, results = page });
+        });
         app.MapDelete("/seerr/api/v1/media/{id:int}", (HttpContext c, int id) =>
         {
             if (!SeerrAuth(c))

@@ -139,6 +139,18 @@ public sealed class ClearrEngine : IDisposable
             }
         }
 
+        if (s.Seerr.IsConfigured)
+        {
+            try
+            {
+                AttachRequests(lib, await new SeerrClient(Http(), s.Seerr).RequestsAsync(ct));
+            }
+            catch (Exception ex) when (ex is ApiException or ArgumentException)
+            {
+                lib.Warnings.Add(ex.Message);
+            }
+        }
+
         var report = Analyzer.Build(lib, s, _keep.Contains, DateTime.UtcNow, _direct != null);
         foreach (var w in report.Warnings)
         {
@@ -149,6 +161,40 @@ public sealed class ClearrEngine : IDisposable
         var built = new Built(lib, report, sonarr, radarr);
         _last = (DateTime.UtcNow, built);
         return built;
+    }
+
+    /// <summary>Puts Seerr's requests on the shows and movies they're for, matching Seerr users to Jellyfin users.</summary>
+    internal static void AttachRequests(LibrarySnapshot lib, List<SeerrClient.Request> requests)
+    {
+        static string Norm(string? id) => (id ?? "").Replace("-", "", StringComparison.Ordinal).ToLowerInvariant();
+        var byId = lib.Users.GroupBy(u => Norm(u.Id)).ToDictionary(g => g.Key, g => g.First());
+        var byName = lib.Users.GroupBy(u => u.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+        MediaRequest Make(SeerrClient.Request r)
+        {
+            var user = r.JellyfinUserId is { Length: > 0 } jid && byId.TryGetValue(Norm(jid), out var u) ? u
+                : r.Names.Select(n => byName.GetValueOrDefault(n)).FirstOrDefault(x => x != null);
+            return new MediaRequest { UserId = user?.Id ?? "", Name = user?.Name ?? r.Names.FirstOrDefault() ?? "?", Seasons = r.Seasons, At = r.At };
+        }
+
+        static bool Has(Dictionary<string, string> ids, string key, int? value) =>
+            value is > 0 && ids.TryGetValue(key, out var v) && v == value.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var r in requests)
+        {
+            if (r.Type == "movie")
+            {
+                foreach (var m in lib.Movies.Where(m => Has(m.ProviderIds, "Tmdb", r.Tmdb)))
+                {
+                    m.Requests.Add(Make(r));
+                }
+            }
+            else if (r.Type == "tv")
+            {
+                foreach (var sh in lib.Shows.Where(x => Has(x.ProviderIds, "Tvdb", r.Tvdb) || Has(x.ProviderIds, "Tmdb", r.Tmdb)))
+                {
+                    sh.Requests.Add(Make(r));
+                }
+            }
+        }
     }
 
     private static T? Match<T>(Dictionary<string, string> providerIds, Dictionary<string, T> index, params string[] providers)
@@ -214,6 +260,9 @@ public sealed class ClearrEngine : IDisposable
 
         /// <summary>TMDB id, for removing it in Seerr.</summary>
         public int? Tmdb { get; init; }
+
+        /// <summary>Who requested it in Seerr (shown in History and notifications).</summary>
+        public List<string> RequestedBy { get; init; } = new();
 
         /// <summary>Daily shows: the one episode this removes.</summary>
         public int? EpisodeNumber { get; init; }
@@ -475,12 +524,12 @@ public sealed class ClearrEngine : IDisposable
                 }
                 else if (s.DeleteShows && sr.Eligible)
                 {
-                    work.Add(new Work("Show", sr.Name, null, null, sr.ReasonMsg!, viaSonarr ? sr.ArrId : null, show, null, viaSonarr ? null : new DirectTarget("Show", sr.ShowId, null, null)) { FinishedAt = LastFinished(sr.Users), Tmdb = TmdbOf(show.ProviderIds) });
+                    work.Add(new Work("Show", sr.Name, null, null, sr.ReasonMsg!, viaSonarr ? sr.ArrId : null, show, null, viaSonarr ? null : new DirectTarget("Show", sr.ShowId, null, null)) { FinishedAt = LastFinished(sr.Users), Tmdb = TmdbOf(show.ProviderIds), RequestedBy = sr.RequestedBy.Select(x => x.Name).ToList() });
                 }
                 else if (s.DeleteSeasons)
                 {
                     work.AddRange(sr.Seasons.Where(x => x.Eligible && x.Number.HasValue)
-                        .Select(x => new Work("Season", sr.Name, x.Name, x.Number, x.ReasonMsg!, viaSonarr ? sr.ArrId : null, show, null, viaSonarr ? null : new DirectTarget("Season", sr.ShowId, x.SeasonId, x.Number)) { FinishedAt = LastFinished(x.Users) }));
+                        .Select(x => new Work("Season", sr.Name, x.Name, x.Number, x.ReasonMsg!, viaSonarr ? sr.ArrId : null, show, null, viaSonarr ? null : new DirectTarget("Season", sr.ShowId, x.SeasonId, x.Number)) { FinishedAt = LastFinished(x.Users), RequestedBy = x.RequestedBy.Select(q => q.Name).ToList() }));
                 }
             }
 
@@ -492,11 +541,11 @@ public sealed class ClearrEngine : IDisposable
                     if (mr.Via == "Radarr")
                     {
                         var rm = mr.ArrId is int rid ? radarrById.GetValueOrDefault(rid) : null;
-                        work.Add(new Work("Movie", title, null, null, mr.ReasonMsg!, mr.ArrId, null, rm, null) { FinishedAt = LastFinished(mr.Users), Tmdb = moviesById.TryGetValue(mr.MovieId, out var mi) ? TmdbOf(mi.ProviderIds) : null });
+                        work.Add(new Work("Movie", title, null, null, mr.ReasonMsg!, mr.ArrId, null, rm, null) { FinishedAt = LastFinished(mr.Users), Tmdb = moviesById.TryGetValue(mr.MovieId, out var mi) ? TmdbOf(mi.ProviderIds) : null, RequestedBy = mr.RequestedBy.Select(x => x.Name).ToList() });
                     }
                     else
                     {
-                        work.Add(new Work("Movie", title, null, null, mr.ReasonMsg!, null, null, null, new DirectTarget("Movie", mr.MovieId, null, null)) { FinishedAt = LastFinished(mr.Users), Tmdb = moviesById.TryGetValue(mr.MovieId, out var mi) ? TmdbOf(mi.ProviderIds) : null });
+                        work.Add(new Work("Movie", title, null, null, mr.ReasonMsg!, null, null, null, new DirectTarget("Movie", mr.MovieId, null, null)) { FinishedAt = LastFinished(mr.Users), Tmdb = moviesById.TryGetValue(mr.MovieId, out var mi) ? TmdbOf(mi.ProviderIds) : null, RequestedBy = mr.RequestedBy.Select(x => x.Name).ToList() });
                     }
                 }
             }
@@ -573,6 +622,10 @@ public sealed class ClearrEngine : IDisposable
             {
                 ct.ThrowIfCancellationRequested();
                 var entry = new HistoryEntry { Date = DateTime.UtcNow, Kind = w.Kind, Title = w.Title, SeasonName = w.SeasonName, Parts = { w.Reason } };
+                if (w.RequestedBy.Count > 0)
+                {
+                    entry.Parts.Add(new Msg("outcome.requestedBy", new() { ["names"] = string.Join(", ", w.RequestedBy) }));
+                }
                 var kind = KindOf(w);
                 var act = Acts(kind);
 

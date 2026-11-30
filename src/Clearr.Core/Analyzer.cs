@@ -98,7 +98,11 @@ public static class Analyzer
                 block = new Msg("block.newestSeason");
             }
 
-            (sr.Eligible, sr.ReasonMsg) = Decide(sr.Users, s, now, showKept || seasonKept, block ?? noSonarr ?? notManaged);
+            var seasonUsers = sr.Users;
+            var (requestedBy, waiting) = Requesters(show.Requests.Where(q => q.Seasons.Count == 0 || (season.Number.HasValue && q.Seasons.Contains(season.Number.Value))), uid => Finished(seasonUsers, uid), users, s);
+            sr.RequestedBy = requestedBy;
+
+            (sr.Eligible, sr.ReasonMsg) = Decide(sr.Users, s, now, showKept || seasonKept, block ?? waiting ?? noSonarr ?? notManaged);
             sr.Reason = sr.ReasonMsg.ToString();
             r.Seasons.Add(sr);
         }
@@ -118,7 +122,17 @@ public static class Analyzer
             showBlock = new Msg("block.seasonKept");
         }
 
-        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, showKept, showBlock ?? noSonarr ?? notManaged);
+        // A requester is done with the show when they've finished every season they asked for (all of them for a whole-show request).
+        bool ShowFinished(string uid)
+        {
+            var mine = show.Requests.Where(q => q.UserId == uid).ToList();
+            var wanted = r.Seasons.Where(x => mine.Any(q => q.Seasons.Count == 0 || (x.Number.HasValue && q.Seasons.Contains(x.Number.Value)))).ToList();
+            return wanted.All(x => Finished(x.Users, uid));
+        }
+
+        var (showRequestedBy, showWaiting) = Requesters(show.Requests, ShowFinished, users, s);
+        r.RequestedBy = showRequestedBy;
+        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, showKept, showBlock ?? showWaiting ?? noSonarr ?? notManaged);
         r.Reason = r.ReasonMsg.ToString();
 
         // Daily shows: never removed whole or by season; each watched episode goes on its own, through Sonarr only.
@@ -183,9 +197,29 @@ public static class Analyzer
         Msg? block = r.Via != null ? null
             : !lib.RadarrConnected ? new Msg("block.radarrOff")
             : new Msg("block.notInRadarr");
-        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, kept, block);
+        var (requestedBy, waiting) = Requesters(movie.Requests, uid => Finished(r.Users, uid), users, s);
+        r.RequestedBy = requestedBy;
+        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, kept, block ?? waiting);
         r.Reason = r.ReasonMsg.ToString();
         return r;
+    }
+
+    private static bool Finished(List<UserProgress> progress, string uid) =>
+        progress.FirstOrDefault(u => u.UserId == uid)?.Status == WatchStatus.Finished;
+
+    /// <summary>
+    /// Who asked for it (one entry per person) and, with "Wait for the requester" on, the block while a tracked
+    /// requester hasn't finished it. Requesters Clearr couldn't match to a Jellyfin user, or ignored users, never block.
+    /// </summary>
+    private static (List<RequestReport>, Msg?) Requesters(IEnumerable<MediaRequest> requests, Func<string, bool> finished, List<MediaUser> tracked, ClearrSettings s)
+    {
+        var people = requests
+            .GroupBy(q => q.UserId.Length > 0 ? q.UserId : "name:" + q.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .Select(q => new RequestReport { Name = q.Name, UserId = q.UserId.Length > 0 ? q.UserId : null, Finished = q.UserId.Length > 0 && finished(q.UserId) })
+            .ToList();
+        var waiting = people.Where(p => p.UserId != null && !p.Finished && tracked.Any(u => u.Id == p.UserId)).Select(p => p.Name).ToList();
+        return (people, s.WaitForRequester && waiting.Count > 0 ? new Msg("block.requester", new() { ["names"] = string.Join(", ", waiting) }) : null);
     }
 
     private static (bool, string?) Kept(string id, List<string> tags, string? arrKeepTag, string? arrName, ClearrSettings s, Func<string, bool> keptInClearr, LibrarySnapshot lib, List<MediaUser> users, string? rootFolder)

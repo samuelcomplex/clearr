@@ -25,7 +25,7 @@ internal static class SafetyTests
         }
 
         await Scenarios(Expect);
-        await Randomized(Expect, worlds: 200);
+        await Randomized(Expect, worlds: 300);
         return fails;
     }
 
@@ -253,6 +253,40 @@ internal static class SafetyTests
         Expect((await new Clearr.Clients.SeerrClient(new HttpClient(), badKey.Seerr).TestAsync(default).ContinueWith(t => t.IsFaulted)), "Seerr: Test fails with a wrong API key");
         await envs.StopAsync();
 
+        // Seerr requesters: shown on what they asked for; with "Wait for the requester", nothing goes before they've finished it.
+        var bq = new WorldBuilder(seed: 14);
+        bq.User("u1", "Anna");
+        bq.User("u2", "Bjorn");
+        var asked = bq.Show("Asked For", "Ended", new[] { 1, 1, 1 }, inSonarr: true, gbPerFile: 1);
+        var askedMovie = bq.Movie("Asked For Movie", inRadarr: true, gb: 1);
+        var byName = bq.Movie("Requested By Name", inRadarr: true, gb: 1);
+        bq.WatchAll("u1", asked, 30);
+        bq.Watch("u2", asked.Episodes.Where(e => e.Season == 1), 30);
+        bq.WatchMovie("u1", askedMovie, true, 30);
+        bq.WatchMovie("u1", byName, true, 30);
+        bq.WatchMovie("u2", byName, true, 30);
+        var askedTvdb = bq.World.Shows.Single(x => x.Id == asked.Id).Tvdb;
+        bq.World.SeerrRequests.Add(("tv", askedTvdb + 70000, askedTvdb, new[] { 1, 3 }, "u2", "Bjorn", 2));
+        bq.World.SeerrRequests.Add(("movie", bq.World.Movies.Single(x => x.Id == askedMovie.Id).Tmdb, null, Array.Empty<int>(), "u2", "Bjorn", 5));
+        bq.World.SeerrRequests.Add(("movie", bq.World.Movies.Single(x => x.Id == byName.Id).Tmdb, null, Array.Empty<int>(), null, "bjorn", 5));
+        bq.World.SeerrRequests.Add(("movie", bq.World.Movies.Single(x => x.Id == askedMovie.Id).Tmdb, null, Array.Empty<int>(), null, "Stranger", 3));
+        var envq = await Env.StartAsync(bq.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, DeleteShows = false });
+        var (_, qr, _, _) = await envq.Engine.BuildAsync(default);
+        var qs = qr.Shows.Single();
+        Expect(qs.RequestedBy.Select(x => x.Name).SequenceEqual(new[] { "Bjorn" }) && qs.Seasons[0].RequestedBy.Single().Finished && qs.Seasons[1].RequestedBy.Count == 0 && qs.Seasons[2].RequestedBy.Single() is { Finished: false }, "Seerr requesters: per show and per requested season, with whether they've finished it");
+        Expect(qr.Movies.Single(m => m.Name == "Requested By Name").RequestedBy.Single() is { Name: "Bjorn", Finished: true } && qr.Movies.Single(m => m.Name == "Asked For Movie").RequestedBy.Count == 1, "Seerr requesters: matched by name when there's no Jellyfin id; declined requests left out");
+        Expect(qs.Seasons[2].Eligible && qr.Movies.Single(m => m.Name == "Asked For Movie").Eligible, "Seerr requesters: without the option, a requester who hasn't started doesn't hold anything back");
+        var wait = envq.Settings.Get();
+        wait.WaitForRequester = true;
+        envq.Settings.Save(wait);
+        (_, qr, _, _) = await envq.Engine.BuildAsync(default);
+        qs = qr.Shows.Single();
+        Expect(qs.Seasons[0].Eligible && qs.Seasons[1].Eligible && !qs.Seasons[2].Eligible && qs.Seasons[2].ReasonMsg!.ToString().Contains("Bjorn") && !qr.Movies.Single(m => m.Name == "Asked For Movie").Eligible && qr.Movies.Single(m => m.Name == "Requested By Name").Eligible, "Wait for the requester: only what the requester hasn't finished waits");
+        var qrun = await envq.Engine.CleanupAsync(false, true, default);
+        Expect(bq.World.EpisodeFiles.Any(f => f.SeriesId == asked.SonarrId && f.Season == 3) && !bq.World.EpisodeFiles.Any(f => f.SeriesId == asked.SonarrId && f.Season == 1) && bq.World.RadarrMovies[askedMovie.RadarrId!.Value]["movieFile"] != null, "Wait for the requester: a real cleanup keeps what the requester hasn't watched");
+        Expect(qrun.Actions.Single(a => a.Title.StartsWith("Requested By Name")).Detail.Contains("requested by Bjorn"), "Seerr requesters: History says who requested it");
+        await envq.StopAsync();
+
         // Several Keep tags: any of them keeps an item; Clearr's Keep button uses the first.
         var bt = new WorldBuilder(seed: 12);
         bt.User("u1", "Anna");
@@ -404,6 +438,28 @@ internal static class SafetyTests
                 }
             }
 
+            // Seerr requests (a separate random stream, so the rest of the world stays the same).
+            // Sometimes by someone who never watches anything: the case "Wait for the requester" exists for.
+            var requesters = users.ToList();
+            if (rootRnd.Next(2) == 0)
+            {
+                requesters.Add(b.User("u9", "User9"));
+            }
+
+            foreach (var s in shows.Where(x => rootRnd.Next(2) == 0))
+            {
+                var tvdb = b.World.Shows.Single(x => x.Id == s.Id).Tvdb;
+                var who = requesters[rootRnd.Next(requesters.Count)];
+                var seasons = rootRnd.Next(2) == 0 ? Array.Empty<int>() : s.Seasons.Select(x => x.Number).Where(_ => rootRnd.Next(2) == 0).ToArray();
+                b.World.SeerrRequests.Add(("tv", tvdb + 70000, tvdb, seasons, rootRnd.Next(3) == 0 ? null : who, rootRnd.Next(5) == 0 ? "Stranger" : "User" + who[1..], rootRnd.Next(8) == 0 ? 3 : 2));
+            }
+
+            foreach (var m in movies.Where(x => rootRnd.Next(4) == 0))
+            {
+                var who = requesters[rootRnd.Next(requesters.Count)];
+                b.World.SeerrRequests.Add(("movie", b.World.Movies.Single(x => x.Id == m.Id).Tmdb, null, Array.Empty<int>(), rootRnd.Next(3) == 0 ? null : who, "User" + who[1..], 5));
+            }
+
             // Mode pairs (shows, movies), weighted towards mixed ones: they're where a kind mix-up would show.
             var modes = new[] { (2, 2), (2, 1), (1, 2), (2, 0), (0, 2), (2, 1), (1, 2), (1, 1), (0, 0) }[rnd.Next(9)];
             var settings = new ClearrSettings
@@ -423,6 +479,7 @@ internal static class SafetyTests
                 KeepFavorites = rnd.Next(3) > 0,
                 FreeSpaceTargetGb = rootRnd.Next(6) == 0 ? 600 : 0, // the fake drive has 500 GB free: a target above it means "clean as usual, oldest first"
                 DailyTag = rootRnd.Next(2) == 0 ? "daily" : "",
+                WaitForRequester = rootRnd.Next(2) == 0,
                 KeepTag = rootRnd.Next(4) switch { 0 or 1 => " keep , 4k", 2 => "", _ => "keep" },
                 ExcludedRootFolders = rootRnd.Next(8) switch { 0 or 1 => new() { "/KIDS", "/kids-movies/" }, 2 => new() { "/tv" }, _ => new() },
             };
@@ -588,9 +645,30 @@ internal static class SafetyTests
             return Done(new List<string> { ep.Id });
         }
 
+        /// <summary>The tracked Jellyfin user behind a Seerr request (by Jellyfin id, else by name), or null.</summary>
+        private string? Requester((string Type, int? Tmdb, int? Tvdb, int[] Seasons, string? JellyfinUserId, string Name, int Status) r)
+        {
+            var uid = r.JellyfinUserId ?? _b.World.Users.FirstOrDefault(u => string.Equals(u.Name, r.Name, StringComparison.OrdinalIgnoreCase)).Id;
+            return uid != null && r.Status != 3 && !_s.ExcludedUserIds.Contains(uid) ? uid : null;
+        }
+
+        private bool PlayedAll(string uid, IEnumerable<string> items) => items.All(i => _b.World.UserData.TryGetValue((uid, i), out var d) && d.Played);
+
+        private IEnumerable<(string Uid, int[] Seasons)> ShowRequesters(WorldBuilder.ShowRef show)
+        {
+            var tvdb = _b.World.Shows.Single(x => x.Id == show.Id).Tvdb;
+            return _s.WaitForRequester
+                ? _b.World.SeerrRequests.Where(r => r.Type == "tv" && r.Tvdb == tvdb).Select(r => (Requester(r), r.Seasons)).Where(x => x.Item1 != null).Select(x => (x.Item1!, x.Seasons))
+                : Enumerable.Empty<(string, int[])>();
+        }
+
+        private bool RequestersDone(WorldBuilder.ShowRef show, int season) =>
+            ShowRequesters(show).Where(r => r.Seasons.Length == 0 || r.Seasons.Contains(season))
+                .All(r => PlayedAll(r.Uid, show.Episodes.Where(e => e.Season == season).Select(e => e.Id)));
+
         public bool SeasonAllowed(WorldBuilder.ShowRef show, int season)
         {
-            if (Daily(show))
+            if (Daily(show) || !RequestersDone(show, season))
             {
                 return false;
             }
@@ -612,7 +690,7 @@ internal static class SafetyTests
 
         public bool ShowAllowed(WorldBuilder.ShowRef show)
         {
-            if (Daily(show))
+            if (Daily(show) || show.Seasons.Any(x => !RequestersDone(show, x.Number)))
             {
                 return false;
             }
@@ -631,7 +709,9 @@ internal static class SafetyTests
         }
 
         public bool MovieAllowed(WorldBuilder.MovieRef m) =>
-            !_kept.Contains(m.Id) && !TagKept(m.JellyfinTags) && !Favourite(m.Id) && !RootKept(m.Root) && Done(new List<string> { m.Id });
+            !_kept.Contains(m.Id) && !TagKept(m.JellyfinTags) && !Favourite(m.Id) && !RootKept(m.Root) && Done(new List<string> { m.Id })
+            && (!_s.WaitForRequester || _b.World.SeerrRequests.Where(r => r.Type == "movie" && r.Tmdb == _b.World.Movies.Single(x => x.Id == m.Id).Tmdb)
+                .Select(Requester).OfType<string>().All(uid => PlayedAll(uid, new[] { m.Id })));
 
         private bool NoUnseenFiles(WorldBuilder.ShowRef show, int season) =>
             _b.World.EpisodeFiles.Count(f => f.SeriesId == show.SonarrId && f.Season == season) <= show.Episodes.Count(e => e.Season == season);
@@ -713,6 +793,11 @@ internal static class SafetyTests
             s.Sonarr = new() { Url = url + "/sonarr", ApiKey = "sonarr-key" };
             s.Radarr = new() { Url = url + "/radarr", ApiKey = "radarr-key" };
             s.AllowDirectDelete = true;
+            if (w.SeerrRequests.Count > 0)
+            {
+                s.Seerr = new() { Url = url + "/seerr", ApiKey = "seerr-key" };
+            }
+
             e.Settings.Save(s);
             var f = new SimpleFactory();
             var source = new JellyfinApiSource(f, e.Settings.Get);

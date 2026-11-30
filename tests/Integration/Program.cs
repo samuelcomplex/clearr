@@ -222,7 +222,10 @@ if (!string.IsNullOrEmpty(seerrUrl))
     }, 240);
     await seerr.PostAsync("api/v1/settings/initialize", null);
     seerrKey = (await seerr.GetFromJsonAsync<JsonObject>("api/v1/settings/main"))!["apiKey"]!.GetValue<string>();
-    var seerrTest = await new Clearr.Clients.SeerrClient(new HttpClient(), new ConnectionSettings { Url = seerrUrl, ApiKey = seerrKey }).TestAsync(default);
+    var seerrClient = new Clearr.Clients.SeerrClient(new HttpClient(), new ConnectionSettings { Url = seerrUrl, ApiKey = seerrKey });
+    var seerrTest = await seerrClient.TestAsync(default);
+    var requests = await seerrClient.RequestsAsync(default);
+    Console.WriteLine($"  Seerr requests: {requests.Count}");
     Expect(seerrTest.StartsWith("Connected to Seerr", StringComparison.Ordinal), "Seerr: Clearr's Test works with the API key (" + seerrTest + ")");
 }
 

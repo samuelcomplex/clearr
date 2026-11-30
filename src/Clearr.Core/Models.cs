@@ -38,6 +38,9 @@ public class ShowInfo
     public string? ArrKeepTag { get; set; }
     public string? ArrRootFolder { get; set; }
     public List<string> ArrTags { get; set; } = new();
+
+    /// <summary>Seerr requests for this show (who, which seasons).</summary>
+    public List<MediaRequest> Requests { get; set; } = new();
 }
 
 public class MovieInfo
@@ -54,6 +57,26 @@ public class MovieInfo
     public string? ArrKeepTag { get; set; }
     public string? ArrRootFolder { get; set; }
     public bool ArrHasFile { get; set; }
+
+    /// <summary>Seerr requests for this movie.</summary>
+    public List<MediaRequest> Requests { get; set; } = new();
+}
+
+/// <summary>A Seerr request. UserId is the Jellyfin user (empty when Clearr couldn't match the Seerr user); no seasons = the whole show.</summary>
+public class MediaRequest
+{
+    public string UserId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<int> Seasons { get; set; } = new();
+    public DateTime? At { get; set; }
+}
+
+/// <summary>Who requested an item, and whether they've finished it.</summary>
+public class RequestReport
+{
+    public string Name { get; set; } = "";
+    public string? UserId { get; set; }
+    public bool Finished { get; set; }
 }
 
 public class LibrarySnapshot
@@ -127,6 +150,7 @@ public class SeasonReport
     public bool Kept { get; set; }
     public string? KeptBy { get; set; }
     public List<UserProgress> Users { get; set; } = new();
+    public List<RequestReport> RequestedBy { get; set; } = new();
     public bool Eligible { get; set; }
     public string Reason { get; set; } = "";
 
@@ -148,6 +172,7 @@ public class ShowReport
     public string? Via { get; set; }
     public string? TvdbId { get; set; }
     public List<UserProgress> Users { get; set; } = new();
+    public List<RequestReport> RequestedBy { get; set; } = new();
     public List<SeasonReport> Seasons { get; set; } = new();
     public bool Eligible { get; set; }
     public string Reason { get; set; } = "";
@@ -182,6 +207,7 @@ public class MovieReport
     /// <summary>How it would be removed: "Radarr", "Jellyfin" (plugin fallback) or null (can't be).</summary>
     public string? Via { get; set; }
     public List<UserProgress> Users { get; set; } = new();
+    public List<RequestReport> RequestedBy { get; set; } = new();
     public bool Eligible { get; set; }
     public string Reason { get; set; } = "";
 

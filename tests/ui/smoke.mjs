@@ -17,7 +17,7 @@ const answers = {
     generatedAt: "2026-11-26T10:00:00Z", trackedUsers: ["Anna"], sonarrConnected: true, radarrConnected: true, warnings: [], directDelete: false,
     shows: [{ showId: "s1", name: "<img src=x onerror=alert(1)>", status: "Ended", episodeCount: 4, kept: false, managed: true, via: "Sonarr", eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } },
       users: [user("Finished")], seasons: [{ seasonId: "se1", number: 1, name: "Season 1", episodeCount: 4, kept: false, eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } }, users: [user("Finished")] }] }],
-    movies: [{ movieId: "m1", name: "Movie", year: 2020, kept: false, managed: true, via: "Radarr", eligible: false, reason: "Waiting on Anna (0/1, sampled)", reasonMsg: { code: "reason.waiting", args: { people: [{ name: "Anna", watched: 0, total: 1, flags: ["Sampled"] }] } }, users: [user("InProgress", { flags: ["Sampled"] })] }],
+    movies: [{ movieId: "m1", name: "Movie", year: 2020, requestedBy: [{ name: "Bjorn <i>", finished: true }], kept: false, managed: true, via: "Radarr", eligible: false, reason: "Waiting on Anna (0/1, sampled)", reasonMsg: { code: "reason.waiting", args: { people: [{ name: "Anna", watched: 0, total: 1, flags: ["Sampled"] }] } }, users: [user("InProgress", { flags: ["Sampled"] })] }],
   },
   history: [
     { date: "2026-11-25T04:00:00Z", action: "WouldDelete", kind: "Season", title: "Show", seasonName: "Season 1", bytes: 3221225472, detail: "Finished by Anna", parts: [{ code: "reason.ready", args: { names: "Anna" } }] },
@@ -77,6 +77,7 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   await new Promise((r) => setTimeout(r, 20));
   const saved = bodies.settings && bodies.settings.settings.excludedUserIds;
   check(ok1 && saved && saved.join() === "x3,u1", `${tag}: ignored users: listed with remove buttons, added from a drop-down, saved`);
+  check(seen.movies.text.includes(L["requested.by"] + " Bjorn <i>") && text.includes(L["stats.requestsLine"].replace("{name}", "Bjorn <i>").replace("{count}", "1").replace("{finished}", "1")), `${tag}: who requested it, on the item and in Statistics`);
   const prob = root.querySelector('[data-el="problems"]');
   check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);
