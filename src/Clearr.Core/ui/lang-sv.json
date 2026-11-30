@@ -314,5 +314,6 @@
   "settings.waitForRequester": "Vänta på den som önskade det i Seerr",
   "settings.waitForRequesterHint": "Inget tas bort förrän alla som önskade det (den säsongen, för säsongsönskemål) har sett klart, även om alla andra är klara. Den som inte har börjat räknas som inte klar. Kräver Seerr-anslutningen; Seerr-användare kopplas till Jellyfin-användare via sitt Jellyfin-konto, eller via namnet.",
   "stats.requests": "Önskemål",
-  "stats.requestsLine": "{name}: {count} önskade, {finished} färdigsedda"
+  "stats.requestsLine": "{name}: {count} önskade, {finished} färdigsedda",
+  "leaving.how": "Samlingen skapas första gången något snart försvinner, så den syns inte alltid direkt. Den uppdateras efter varje schemalagd körning och tar bara med serier och filmer i läget Radera: det som väntar på att väntetiden ska ta slut, eller som är klart men hölls tillbaka (av gränsen per körning, till exempel). Saker försvinner ur den när de tas bort, behålls eller när någon börjar titta igen. Med ett mål för ledigt utrymme tas bara sådant med som ligger på en disk med för lite ledigt utrymme."
 }

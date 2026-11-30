@@ -99,6 +99,8 @@
                 '<button type="button" class="cl-btn cl-small cl-test" data-test="' + svc + '">' + e('settings.test') + '</button><span class="cl-test-result"></span></div>';
         };
         var check = function (name, key) { return '<label class="cl-check"><input type="checkbox" name="' + name + '"> ' + e(key) + '</label>'; };
+        // An ⓘ that explains a setting on hover, or on tap/focus on touch screens.
+        var info = function (key) { return ' <span class="cl-info" tabindex="0" role="note" aria-label="' + e(key) + '" data-tip="' + e(key) + '">ⓘ</span>'; };
         var modeSelect = function (name, labelKey) {
             return '<label>' + e(labelKey) + '<select name="' + name + '">' +
                 ['Off', 'DryRun', 'Delete'].map(function (m) { return '<option value="' + m + '">' + e('modeOption.' + m) + '</option>'; }).join('') + '</select></label>';
@@ -164,7 +166,8 @@
             '<label>' + e('settings.keepTag') + '<input name="keepTag" class="cl-tagbox" data-multi="1" autocomplete="off"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
             '<label>' + e('settings.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
             check('keepFavorites', 'settings.keepFavorites') +
-            check('leavingSoonCollection', 'leaving.enable') +
+            // The ⓘ sits outside the label, so tapping it doesn't tick the box.
+            '<div class="cl-check-row"><label class="cl-check"><input type="checkbox" name="leavingSoonCollection"> ' + e('leaving.enable') + '</label>' + info('leaving.how') + '</div>' +
             '<label>' + e('leaving.name') + '<input name="leavingSoonName"><span class="cl-hint">' + e('leaving.hint') + '</span></label>' +
             '<h3>' + e('roots.title') + '</h3><p class="cl-hint">' + e('roots.hint') + '</p><div data-el="roots" class="cl-users"></div>' +
 

@@ -118,3 +118,12 @@
 .clearr .cl-suggest { position: absolute; z-index: 20; left: 0; right: 0; max-width: 420px; background: var(--cl-panel-2); border: 1px solid var(--cl-border); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); padding: 4px 0; }
 .clearr .cl-suggest-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: var(--cl-text); padding: 6px 10px; cursor: pointer; font: inherit; }
 .clearr .cl-suggest-item:hover { background: var(--cl-panel); }
+
+.clearr .cl-info { position: relative; display: inline-block; margin-left: 4px; color: var(--cl-accent); cursor: help; font-size: 14px; line-height: 1; outline: none; }
+.clearr .cl-info:hover::after, .clearr .cl-info:focus::after {
+    content: attr(data-tip); position: absolute; z-index: 30; left: 50%; top: 22px; transform: translateX(-50%);
+    width: min(340px, 80vw); padding: 10px 12px; border-radius: 6px; background: var(--cl-panel-2); border: 1px solid var(--cl-border);
+    color: var(--cl-text); font-size: 13px; line-height: 1.45; font-weight: normal; white-space: normal; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.clearr .cl-check-row { display: flex; align-items: center; gap: 2px; margin-bottom: 10px; }
+.clearr .cl-settings .cl-check-row label.cl-check { margin-bottom: 0; }

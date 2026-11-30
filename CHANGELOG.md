@@ -55,7 +55,7 @@ The first public release.
 ### Keeping
 - Ignored users are picked from a drop-down and listed with a remove button, so long user lists stay manageable.
 - Several Keep tags, separated by commas (`keep, 4k`), with suggestions from Sonarr's and Radarr's tags while typing.
-- Optional **Leaving soon** collection in Jellyfin with everything that will go once its grace period ends.
+- Optional **Leaving soon** collection (an ⓘ next to the setting explains when it appears and what's in it) in Jellyfin with everything that will go once its grace period ends.
 - Favourites in Jellyfin are kept automatically (Keep favourites, on by default).
 - Daily shows: with a Sonarr tag of your choice, news and talk shows lose each episode once everyone who started it has seen it.
 - Optional free-space target: only clean up drives that are running low, longest-finished first, stopping once there's enough room.

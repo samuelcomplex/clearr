@@ -314,5 +314,6 @@
   "settings.waitForRequester": "Wait for whoever requested it in Seerr",
   "settings.waitForRequesterHint": "Nothing is removed until everyone who requested it (that season, for season requests) has finished it, even if everyone else is done. A requester who hasn't started yet counts as not finished. Needs the Seerr connection; Seerr users are matched to Jellyfin users by their Jellyfin account, or by name.",
   "stats.requests": "Requests",
-  "stats.requestsLine": "{name}: {count} requested, {finished} finished"
+  "stats.requestsLine": "{name}: {count} requested, {finished} finished",
+  "leaving.how": "The collection is created the first time something is leaving, so it may not appear right away. It's updated after each scheduled run and only lists shows and movies in Delete mode: what's waiting for its grace period to end, or ready but held back (by the per-run limit, say). Items leave it when they're removed, kept, or someone starts watching again. With a free-space target, only items on a drive that's short of space are listed."
 }

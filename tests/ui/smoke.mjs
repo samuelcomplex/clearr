@@ -84,6 +84,8 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   const sugg = [...kt.parentNode.querySelectorAll(".cl-suggest-item")].map((b) => b.getAttribute("data-tag"));
   kt.parentNode.querySelector('.cl-suggest-item[data-tag="kids"]').dispatchEvent(new w.MouseEvent("mousedown", { bubbles: true }));
   check(sugg.join() === "4K,kids" && kt.value === "keep, kids", `${tag}: tag suggestions from Sonarr and Radarr complete the last tag`);
+  const tip = root.querySelector('input[name="leavingSoonCollection"]').closest(".cl-check-row").querySelector(".cl-info");
+  check(tip && tip.getAttribute("data-tip") === L["leaving.how"] && tip.getAttribute("tabindex") === "0", `${tag}: Leaving soon explains itself on hover or tap`);
   const prob = root.querySelector('[data-el="problems"]');
   check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);
