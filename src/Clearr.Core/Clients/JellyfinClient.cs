@@ -88,17 +88,37 @@ public class JellyfinClient
         }
 
         // Jellyfin may take a moment before new items show up in the collection: look a few times before calling them refused.
-        var notAdded = add;
-        foreach (var wait in new[] { 0, 2, 3, 5, 8, 12 })
+        async Task<List<string>> Missing(List<string> items)
         {
-            await Task.Delay(TimeSpan.FromSeconds(wait), ct);
-            var now = await Members();
-            notAdded = add.Where(x => !now.Contains(x)).ToList();
-            if (notAdded.Count == 0)
+            var missing = items;
+            foreach (var wait in new[] { 0, 2, 3, 5, 8, 12 })
             {
-                break;
+                await Task.Delay(TimeSpan.FromSeconds(wait), ct);
+                var now = await Members();
+                missing = items.Where(x => !now.Contains(x)).ToList();
+                if (missing.Count == 0)
+                {
+                    break;
+                }
             }
+
+            return missing;
         }
+
+        var notAdded = await Missing(add);
+
+        // A new collection can lose the items it was created with (Jellyfin refreshes it right after creating it):
+        // add what's missing once more, now that it exists.
+        if (notAdded.Count > 0)
+        {
+            foreach (var batch in notAdded.Chunk(40))
+            {
+                await _api.PostAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", null, ct);
+            }
+
+            notAdded = await Missing(notAdded);
+        }
+
         return (add.Count - notAdded.Count, remove.Count, notAdded);
     }
 
