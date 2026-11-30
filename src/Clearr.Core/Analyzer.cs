@@ -65,6 +65,7 @@ public static class Analyzer
             Kept = showKept,
             KeptBy = showKeptBy,
             Managed = show.ArrId.HasValue,
+            LetGo = RootFolders.Excluded(show.ArrRootFolder, s) && s.RootFolderExceptions.Contains(show.Id, StringComparer.OrdinalIgnoreCase),
             ArrId = show.ArrId,
             Via = lib.SonarrConnected && show.ArrId.HasValue ? "Sonarr" : direct ? "Jellyfin" : null,
             TvdbId = show.ProviderIds.TryGetValue("Tvdb", out var tvdb) ? tvdb : null,
@@ -182,6 +183,7 @@ public static class Analyzer
             Kept = kept,
             KeptBy = keptBy,
             Managed = movie.ArrId.HasValue,
+            LetGo = RootFolders.Excluded(movie.ArrRootFolder, s) && s.RootFolderExceptions.Contains(movie.Id, StringComparer.OrdinalIgnoreCase),
             ArrId = movie.ArrId,
             Via = lib.RadarrConnected && movie.ArrId.HasValue ? "Radarr" : direct ? "Jellyfin" : null,
         };
@@ -235,7 +237,7 @@ public static class Analyzer
             return (true, string.Equals(arrKeepTag, s.PrimaryKeepTag(), StringComparison.OrdinalIgnoreCase) ? arrName + " tag" : arrName + " tag " + arrKeepTag);
         }
 
-        if (RootFolders.Excluded(rootFolder, s))
+        if (RootFolders.Excluded(rootFolder, s) && !s.RootFolderExceptions.Contains(id, StringComparer.OrdinalIgnoreCase))
         {
             return (true, "Root folder");
         }

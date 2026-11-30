@@ -337,5 +337,12 @@
   "flagTip.MidEpisode": "Stopped partway through an episode",
   "flagTip.MidMovie": "Stopped partway through the movie",
   "keep.keptBy": "Kept by {by}",
-  "keep.alsoKeepTitle": "{why}. Keep it here as well, so it stays kept even if that changes."
+  "keep.alsoKeepTitle": "{why}. Keep it here as well, so it stays kept even if that changes.",
+  "letgo.button": "Let go",
+  "letgo.title": "Make an exception: don't keep this one just because of its root folder",
+  "letgo.confirm": "Let \"{name}\" go from its kept root folder?\n\nThe root folder keeps everything in it. Letting this go makes an exception for just this one: from now on it's treated like anything outside the folder, so it will be REMOVED once everyone who started it has finished it and the grace period is over. Everything else in the folder stays kept.\n\nOther protections still apply (a Keep, a keep tag, a favourite). You can undo this any time with \"Undo let go\" or Keep.",
+  "letgo.active": "Let go from its root folder",
+  "letgo.activeTitle": "Its root folder is kept, but this one is an exception and can be removed",
+  "letgo.undo": "Undo let go",
+  "letgo.undoTitle": "Keep it with the rest of its root folder again"
 }

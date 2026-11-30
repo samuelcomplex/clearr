@@ -163,7 +163,9 @@ public static class FakeServers
         app.MapPost("/jf/Collections", (HttpContext c) =>
         {
             var id = Guid.NewGuid().ToString("N");
-            w.Collections[id] = (c.Request.Query["Name"].ToString(), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            var items = c.Request.Query["Ids"].ToString().Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Where(x => !(w.CollectionsRefuseSeasons && w.Shows.Any(s => s.Seasons.Any(se => se.Id == x))));
+            w.Collections[id] = (c.Request.Query["Name"].ToString(), new HashSet<string>(items, StringComparer.OrdinalIgnoreCase));
             return P(new { Id = id });
         });
         app.MapPost("/jf/Collections/{id}/Items", (string id, HttpContext c) =>

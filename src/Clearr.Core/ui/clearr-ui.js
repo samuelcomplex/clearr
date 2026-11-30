@@ -353,7 +353,16 @@
             return c || '<span class="cl-muted cl-small">' + e('chip.nobodyStarted') + '</span>';
         }
 
-        function keepBtn(id, k, kept, keptBy) {
+        function keepBtn(id, k, kept, keptBy, item) {
+            var letGoBtn = '';
+            if (item && k !== 'season' && keptBy === 'Root folder') {
+                letGoBtn = '<button type="button" class="cl-letgo" data-id="' + esc(id) + '" data-name="' + esc(item.name) + '" data-letgo="true" title="' + e('letgo.title') + '">' + e('letgo.button') + '</button>';
+            } else if (item && item.letGo && !kept) {
+                return '<span class="cl-kept-by" title="' + e('letgo.activeTitle') + '">' + e('letgo.active') + '</span>' +
+                    '<button type="button" class="cl-letgo" data-id="' + esc(id) + '" data-letgo="false" title="' + e('letgo.undoTitle') + '">' + e('letgo.undo') + '</button>' +
+                    '<button type="button" class="cl-keep" data-id="' + esc(id) + '" data-kind="' + k + '" data-keep="true" title="' + e('keep.keepTitle') + '">' + e('keep.keep') + '</button>';
+            }
+
             var external = kept && keptBy && keptBy !== 'Clearr' && keptBy !== 'Sonarr tag' && keptBy !== 'Radarr tag';
             var named = /^(Sonarr|Radarr) tag (.+)$/.exec(keptBy || '');
             var by = !keptBy ? '' : has('keptBy.' + keptBy) ? t('keptBy.' + keptBy) : named ? t('keptBy.arrTagNamed', { app: named[1], tag: named[2] }) : keptBy;
@@ -361,7 +370,7 @@
             // its own, so it stays kept if that changes.
             if (external) {
                 var why = keptBy === 'Favourite' ? t('keep.favourite') : keptBy === 'Root folder' ? t('keep.rootFolder') : t('keep.external', { by: by });
-                return '<span class="cl-kept-by" title="' + esc(why) + '">' + e('keep.keptBy', { by: by }) + '</span>' +
+                return '<span class="cl-kept-by" title="' + esc(why) + '">' + e('keep.keptBy', { by: by }) + '</span>' + letGoBtn +
                     '<button type="button" class="cl-keep" data-id="' + esc(id) + '" data-kind="' + k + '" data-keep="true" title="' + e('keep.alsoKeepTitle', { why: why }) + '">' + e('keep.keep') + '</button>';
             }
 
@@ -439,7 +448,7 @@
             }).join('');
             return '<div class="cl-card' + (state.open[s.showId] ? ' cl-open' : '') + '" data-id="' + esc(s.showId) + '">' +
                 '<div class="cl-card-head"><div class="cl-name">' + esc(s.name) + '<span class="cl-sub">' + esc(!s.status ? t('showStatus.unknown') : has('showStatus.' + s.status) ? t('showStatus.' + s.status) : s.status) + ' · ' + e('library.episodes', { count: s.episodeCount }) + '</span>' + requested(s.requestedBy) + '</div>' +
-                '<div class="cl-chips">' + chips(s.users, true) + '</div>' + viaPill(s, 'Sonarr') + pill + keepBtn(s.showId, 'show', s.kept, s.keptBy) + '</div>' +
+                '<div class="cl-chips">' + chips(s.users, true) + '</div>' + viaPill(s, 'Sonarr') + pill + keepBtn(s.showId, 'show', s.kept, s.keptBy, s) + '</div>' +
                 '<div class="cl-card-body"><p class="cl-reason' + (s.eligible ? ' cl-ok' : '') + '"><b>' + e('library.wholeShow') + '</b> ' + esc(reason(s)) + '</p>' +
                 '<table class="cl-table"><thead><tr><th>' + e('library.season') + '</th><th>' + e('library.viewers') + '</th><th>' + e('library.cleanup') + '</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
         }
@@ -448,7 +457,7 @@
             var pill = m.eligible ? '<span class="cl-pill cl-pill-ready">' + e('pill.ready') + '</span>' : '';
             return '<div class="cl-card' + (state.open[m.movieId] ? ' cl-open' : '') + '" data-id="' + esc(m.movieId) + '">' +
                 '<div class="cl-card-head"><div class="cl-name">' + esc(m.name) + (m.year ? '<span class="cl-sub">' + esc(m.year) + '</span>' : '') + requested(m.requestedBy) + '</div>' +
-                '<div class="cl-chips">' + chips(m.users, false) + '</div>' + viaPill(m, 'Radarr') + pill + keepBtn(m.movieId, 'movie', m.kept, m.keptBy) + '</div>' +
+                '<div class="cl-chips">' + chips(m.users, false) + '</div>' + viaPill(m, 'Radarr') + pill + keepBtn(m.movieId, 'movie', m.kept, m.keptBy, m) + '</div>' +
                 '<div class="cl-card-body"><p class="cl-reason' + (m.eligible ? ' cl-ok' : '') + '">' + (m.eligible ? '✓ ' : '') + esc(reason(m)) + '</p></div></div>';
         }
 
@@ -458,6 +467,17 @@
                     ev.stopPropagation();
                     b.disabled = true;
                     api('keep', 'POST', { id: b.getAttribute('data-id'), kind: b.getAttribute('data-kind'), keep: b.getAttribute('data-keep') === 'true' })
+                        .then(function () { return loadReport(); })
+                        .catch(function (err) { b.disabled = false; alert(err.message); });
+                });
+            });
+            all('[data-el="list"] .cl-letgo').forEach(function (b) {
+                b.addEventListener('click', function (ev) {
+                    ev.stopPropagation();
+                    var letGo = b.getAttribute('data-letgo') === 'true';
+                    if (letGo && !confirm(t('letgo.confirm', { name: b.getAttribute('data-name') }))) return;
+                    b.disabled = true;
+                    api('letgo', 'POST', { id: b.getAttribute('data-id'), letGo: letGo })
                         .then(function () { return loadReport(); })
                         .catch(function (err) { b.disabled = false; alert(err.message); });
                 });

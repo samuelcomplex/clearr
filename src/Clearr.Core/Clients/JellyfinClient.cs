@@ -46,6 +46,7 @@ public class JellyfinClient
         var collection = found?["Items"].Arr().FirstOrDefault(i => string.Equals(i.Str("Name"), name, StringComparison.OrdinalIgnoreCase));
         var wanted = new HashSet<string>(itemIds, StringComparer.OrdinalIgnoreCase);
         string id;
+        var createdWith = new List<string>();
         if (collection?.Str("Id") is string existing)
         {
             id = existing;
@@ -57,14 +58,18 @@ public class JellyfinClient
                 return (0, 0, Array.Empty<string>());
             }
 
-            var created = await _api.PostAsync("Collections?Name=" + Uri.EscapeDataString(name), null, ct);
+            // Create it with its first items in the same call: items added to a collection Jellyfin is still setting up
+            // can get lost (seen on Jellyfin 10.11+ in the compatibility check).
+            var first = wanted.Take(40).ToList();
+            var created = await _api.PostAsync("Collections?Name=" + Uri.EscapeDataString(name) + "&Ids=" + string.Join(',', first), null, ct);
             id = created.Str("Id") ?? throw new ApiException("Jellyfin didn't return the new collection");
+            createdWith = first;
         }
 
         async Task<HashSet<string>> Members() => (await _api.GetAsync($"Items?ParentId={id}&Recursive=false&CollapseBoxSetItems=false{asUser}", ct))?["Items"].Arr()
             .Select(i => i.Str("Id")).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new();
         var members = await Members();
-        var add = wanted.Where(x => !members.Contains(x)).ToList();
+        var add = wanted.Where(x => !members.Contains(x) && !createdWith.Contains(x, StringComparer.OrdinalIgnoreCase)).ToList();
         var remove = members.Where(x => !wanted.Contains(x)).ToList();
         foreach (var batch in add.Chunk(40))
         {
@@ -76,6 +81,7 @@ public class JellyfinClient
             await _api.DeleteAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", ct);
         }
 
+        add.AddRange(createdWith); // check those too below
         if (add.Count == 0)
         {
             return (0, remove.Count, Array.Empty<string>());

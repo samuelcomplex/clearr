@@ -393,6 +393,19 @@ api.MapGet("/logs/{file}", (string file, FileLoggerProvider logs) =>
     return Results.File(stream, "text/plain; charset=utf-8", file);
 });
 
+api.MapPost("/letgo", async (HttpContext ctx, SettingsStore st, CancellationToken ct) =>
+{
+    var body = await JsonNode.ParseAsync(ctx.Request.Body, cancellationToken: ct);
+    var id = body?["id"]?.GetValue<string>();
+    if (string.IsNullOrWhiteSpace(id))
+    {
+        return Results.BadRequest(new { error = "id is required" });
+    }
+
+    RootFolders.SetException(st, id, body?["letGo"]?.GetValue<bool>() ?? true);
+    return Results.Ok(new { ok = true });
+});
+
 api.MapPost("/keep", async (HttpContext ctx, ClearrEngine svc, CancellationToken ct) =>
 {
     var body = await JsonNode.ParseAsync(ctx.Request.Body, cancellationToken: ct);

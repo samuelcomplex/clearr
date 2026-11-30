@@ -1027,6 +1027,7 @@ public static class SettingsRules
         s.KeepTag = string.Join(", ", s.KeepTags());
         s.DailyTag = (s.DailyTag ?? "").Trim();
         s.ExcludedUserIds ??= new();
+        s.RootFolderExceptions = (s.RootFolderExceptions ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         s.ExcludedRootFolders = (s.ExcludedRootFolders ?? new()).Select(RootFolders.Normalize).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         foreach (var time in new[] { s.ShowsScheduleTime, s.MoviesScheduleTime })
         {
@@ -1049,6 +1050,20 @@ public static class RootFolders
     {
         var p = (path ?? "").Trim();
         return p.Length > 1 ? p.TrimEnd('/', '\\') : p;
+    }
+
+    /// <summary>Lets one show or movie go from a kept root folder (or takes the exception back).</summary>
+    public static void SetException(Clearr.Storage.SettingsStore store, string id, bool letGo)
+    {
+        var s = store.Get();
+        s.RootFolderExceptions ??= new();
+        s.RootFolderExceptions.RemoveAll(x => string.Equals(x, id, StringComparison.OrdinalIgnoreCase));
+        if (letGo)
+        {
+            s.RootFolderExceptions.Add(id);
+        }
+
+        store.Save(s);
     }
 
     public static bool Excluded(string? root, ClearrSettings s) =>

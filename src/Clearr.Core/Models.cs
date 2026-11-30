@@ -166,6 +166,8 @@ public class ShowReport
     public int EpisodeCount { get; set; }
     public bool Kept { get; set; }
     public string? KeptBy { get; set; }
+    /// <summary>In a kept root folder, but let go from it.</summary>
+    public bool LetGo { get; set; }
     public bool Managed { get; set; }
     public int? ArrId { get; set; }
     /// <summary>How it would be removed: "Sonarr", "Jellyfin" (plugin fallback) or null (can't be).</summary>
@@ -202,6 +204,8 @@ public class MovieReport
     public int? Year { get; set; }
     public bool Kept { get; set; }
     public string? KeptBy { get; set; }
+    /// <summary>In a kept root folder, but let go from it.</summary>
+    public bool LetGo { get; set; }
     public bool Managed { get; set; }
     public int? ArrId { get; set; }
     /// <summary>How it would be removed: "Radarr", "Jellyfin" (plugin fallback) or null (can't be).</summary>

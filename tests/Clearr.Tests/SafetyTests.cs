@@ -195,6 +195,17 @@ internal static class SafetyTests
         Expect(rootReport.Shows.Single(x => x.Name == "Kids Show").KeptBy == "Root folder" && rootReport.Movies.Single().KeptBy == "Root folder" && rootReport.Shows.Single(x => x.Name == "Adult Show").Eligible, "Items in a left-out root folder are kept; others aren't");
         await envr.Engine.CleanupAsync(false, true, default);
         Expect(br.World.EpisodeFiles.Any(f => f.SeriesId == kids.SonarrId) && br.World.RadarrMovies[kidsMovie.RadarrId!.Value]["movieFile"] != null && !br.World.EpisodeFiles.Any(f => f.SeriesId == adult.SonarrId), "A real cleanup leaves left-out root folders alone");
+        // Let go: one exception from a kept root folder, after which it's handled like anything else.
+        RootFolders.SetException(envr.Settings, kidsMovie.Id, true);
+        var (_, letGoReport, _, _) = await envr.Engine.BuildAsync(default);
+        Expect(letGoReport.Movies.Single() is { Kept: false, LetGo: true, Eligible: true } && letGoReport.Shows.Single(x => x.Name == "Kids Show").KeptBy == "Root folder", "Let go: one item is no longer kept by its root folder; the rest still are");
+        var envrSaved = envr.Settings.Get();
+        envr.Settings.Save(envrSaved); // saving Settings keeps the exception
+        Expect(envr.Settings.Get().RootFolderExceptions.SequenceEqual(new[] { kidsMovie.Id }), "Let go: the exception survives a settings save");
+        RootFolders.SetException(envr.Settings, kidsMovie.Id, false);
+        (_, letGoReport, _, _) = await envr.Engine.BuildAsync(default);
+        Expect(letGoReport.Movies.Single() is { Kept: true, KeptBy: "Root folder", LetGo: false }, "Let go: undo puts it back under its root folder");
+
         await envr.Engine.SetKeepAsync(kidsMovie.Id, "movie", true, default);
         var noRoot = envr.Settings.Get();
         noRoot.ExcludedRootFolders = new();
@@ -416,6 +427,7 @@ internal static class SafetyTests
         {
             var rnd = new Random(seed);
             var rootRnd = new Random(seed * 7919); // separate, so adding root folders didn't change the other random choices
+            var exceptionRnd = new Random(seed * 31);
             var b = new WorldBuilder(seed);
             var users = Enumerable.Range(1, rnd.Next(1, 4)).Select(i => b.User("u" + i, "User" + i)).ToList();
             var shows = new List<WorldBuilder.ShowRef>();
@@ -509,6 +521,7 @@ internal static class SafetyTests
                 DailyTag = rootRnd.Next(2) == 0 ? "daily" : "",
                 WaitForRequester = rootRnd.Next(2) == 0,
                 KeepTag = rootRnd.Next(4) switch { 0 or 1 => " keep , 4k", 2 => "", _ => "keep" },
+                RootFolderExceptions = shows.Select(x => x.Id).Concat(movies.Select(x => x.Id)).Where(_ => exceptionRnd.Next(6) == 0).ToList(),
                 ExcludedRootFolders = rootRnd.Next(8) switch { 0 or 1 => new() { "/KIDS", "/kids-movies/" }, 2 => new() { "/tv" }, _ => new() },
             };
             var dryRun = rnd.Next(5) == 0;
@@ -653,9 +666,10 @@ internal static class SafetyTests
 
         private bool Favourite(string id) => _s.KeepFavorites && _b.World.Favorites.Any(f => f.Item == id && !_s.ExcludedUserIds.Contains(f.User));
 
-        private bool RootKept(string? root) => root != null && _s.ExcludedRootFolders.Any(x => string.Equals(x.TrimEnd('/'), root.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
+        private bool RootKept(string id, string? root) => root != null && !_s.RootFolderExceptions.Contains(id)
+            && _s.ExcludedRootFolders.Any(x => string.Equals(x.TrimEnd('/'), root.TrimEnd('/'), StringComparison.OrdinalIgnoreCase));
 
-        private bool ShowKept(WorldBuilder.ShowRef show) => _kept.Contains(show.Id) || TagKept(show.JellyfinTags) || TagKept(show.SonarrTags) || Favourite(show.Id) || RootKept(show.Root);
+        private bool ShowKept(WorldBuilder.ShowRef show) => _kept.Contains(show.Id) || TagKept(show.JellyfinTags) || TagKept(show.SonarrTags) || Favourite(show.Id) || RootKept(show.Id, show.Root);
 
         public bool Daily(WorldBuilder.ShowRef show) =>
             _s.DailyTag.Length > 0 && show.SonarrId != null && show.SonarrTags.Any(t => string.Equals(t, _s.DailyTag, StringComparison.OrdinalIgnoreCase));
@@ -737,7 +751,7 @@ internal static class SafetyTests
         }
 
         public bool MovieAllowed(WorldBuilder.MovieRef m) =>
-            !_kept.Contains(m.Id) && !TagKept(m.JellyfinTags) && !Favourite(m.Id) && !RootKept(m.Root) && Done(new List<string> { m.Id })
+            !_kept.Contains(m.Id) && !TagKept(m.JellyfinTags) && !Favourite(m.Id) && !RootKept(m.Id, m.Root) && Done(new List<string> { m.Id })
             && (!_s.WaitForRequester || _b.World.SeerrRequests.Where(r => r.Type == "movie" && r.Tmdb == _b.World.Movies.Single(x => x.Id == m.Id).Tmdb)
                 .Select(Requester).OfType<string>().All(uid => PlayedAll(uid, new[] { m.Id })));
 

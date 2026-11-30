@@ -25,6 +25,7 @@ const answers = {
   ],
   settings: { settings: { showsMode: "DryRun", moviesMode: "Delete", language: "", sonarr: { url: "", apiKey: "" }, radarr: { url: "", apiKey: "" }, jellyfin: { url: "", apiKey: "" }, https: { enabled: false, port: 8586 }, excludedUserIds: ["x3", "gone"], excludedRootFolders: ["/KIDS"], notifications: { ntfyUrl: "" }, debugLogging: true }, hasPassword: false, apiKey: "k" },
   users: [{ id: "u1", name: "Anna" }, ...Array.from({ length: 24 }, (_, i) => ({ id: "x" + i, name: "Guest " + String(i).padStart(2, "0") }))],
+  letgo: { ok: true },
   tags: { sonarr: ["keep", "4K", "daily"], radarr: ["4k", "kids"] },
   rootfolders: { sonarr: ["/tv/", "/kids/"], radarr: ["/movies"] },
   "logs?lines=1000": { files: [{ name: "clearr.txt", size: 2048 }], lines: ["2026-11-26 10:00:00.000|Warn|Engine|Sonarr <script>bad()</script> slow", "   at Something.Trace()"] },
@@ -93,6 +94,17 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   check(box.checked === before && tips.length >= (host === "app" ? 19 : 18) && tips.every((x) => x && !x.startsWith("tip.")) && tips.includes(L["tip.abandoned"]), `${tag}: ⓘ on the settings, translated; tapping one doesn't tick its box`);
   const rootKept = [...root.querySelectorAll('.cl-keep[data-id="m2"]')];
   check(seen.movies.text.includes(L["keep.keptBy"].replace("{by}", L["keptBy.Root folder"])) && rootKept.length === 1 && !rootKept[0].disabled && rootKept[0].getAttribute("data-keep") === "true", `${tag}: something kept by its root folder can still get a Keep of its own`);
+  mounted.show("movies");
+  await new Promise((r) => setTimeout(r, 20));
+  const lg = root.querySelector('.cl-letgo[data-id="m2"]');
+  const asked = [];
+  w.confirm = (text) => { asked.push(text); return false; };
+  lg.click();
+  const calledWhenDeclined = calls.includes("letgo");
+  w.confirm = (text) => { asked.push(text); return true; };
+  root.querySelector('.cl-letgo[data-id="m2"]').click();
+  await new Promise((r) => setTimeout(r, 20));
+  check(lg && !calledWhenDeclined && asked.length === 2 && asked[0].includes("Kids Movie") && asked[0].includes(L["letgo.confirm"].split("\n")[0].replace("{name}", "Kids Movie")) && bodies.letgo && bodies.letgo.id === "m2" && bodies.letgo.letGo === true, `${tag}: Let go asks first, explains itself, and only then makes the exception`);
   const prob = root.querySelector('[data-el="problems"]');
   check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);
