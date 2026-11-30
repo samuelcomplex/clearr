@@ -352,6 +352,14 @@ for (var i = 0; i < 20 && s2e == null; i++)
     }
 }
 
+if (s2e == null)
+{
+    var raw = await sonarr.GetStringAsync($"api/v3/episode?seriesId={seriesId}");
+    var rawFiles = await sonarr.GetStringAsync($"api/v3/episodefile?seriesId={seriesId}");
+    Console.WriteLine("  Sonarr episodes: " + (raw.Length > 1500 ? raw[..1500] : raw));
+    Console.WriteLine("  Sonarr files: " + (rawFiles.Length > 800 ? rawFiles[..800] : rawFiles));
+}
+
 Expect(s2e != null, "Sonarr episode list: season 2's episode has its file id");
 if (s2e != null)
 {
