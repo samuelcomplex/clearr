@@ -582,7 +582,8 @@ public sealed class ClearrEngine : IDisposable
             if (target > 0)
             {
                 work = work.OrderBy(x => x.FinishedAt ?? DateTime.MaxValue).ToList();
-                foreach (var (client, needed) in new (ArrClientBase? Client, bool Needed)[] { (sonarr, work.Any(x => x.Kind != "Movie")), (radarr, work.Any(x => x.Kind == "Movie")) })
+                var forLeaving = record && s.LeavingSoonCollection;
+                foreach (var (client, needed) in new (ArrClientBase? Client, bool Needed)[] { (sonarr, forLeaving || work.Any(x => x.Kind != "Movie")), (radarr, forLeaving || work.Any(x => x.Kind == "Movie")) })
                 {
                     if (client == null || !needed)
                     {
@@ -859,7 +860,16 @@ public sealed class ClearrEngine : IDisposable
 
             if (record && s.LeavingSoonCollection)
             {
-                _leaving = LeavingSoon.Items(report, s, result.Actions);
+                // With a free-space target, only what's on a drive that's still short of space is leaving.
+                Func<string, bool>? needsSpace = null;
+                if (target > 0)
+                {
+                    var roots = lib.Shows.Select(x => (x.Id, x.ArrRootFolder)).Concat(lib.Movies.Select(x => (x.Id, x.ArrRootFolder)))
+                        .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ArrRootFolder, StringComparer.OrdinalIgnoreCase);
+                    needsSpace = id => roots.TryGetValue(id, out var root) && DriveFor(root, drives) is Drive d && d.Free < target;
+                }
+
+                _leaving = LeavingSoon.Items(report, s, result.Actions, needsSpace);
                 _leavingSeasonShows = report.Shows.SelectMany(x => x.Seasons.Select(se => (se.SeasonId, x.ShowId)))
                     .GroupBy(x => x.SeasonId, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ShowId, StringComparer.OrdinalIgnoreCase);
             }
@@ -1044,15 +1054,18 @@ public static class LeavingSoon
     /// Items in a kind that's in Delete mode, that will be removed once their grace period ends, or that are
     /// ready now but weren't removed this run (the size limit, say). Whole shows when Clearr would remove the whole show,
     /// otherwise their seasons. Items removed in this run are left out.
+    /// With a free-space target, <paramref name="needsSpace"/> says whether an item's root folder is on a drive that's
+    /// below the target (after this run's removals); items elsewhere aren't leaving, so they're left out too.
     /// </summary>
-    public static List<string> Items(WatchReport report, ClearrSettings s, IEnumerable<HistoryEntry> actions)
+    public static List<string> Items(WatchReport report, ClearrSettings s, IEnumerable<HistoryEntry> actions, Func<string, bool>? needsSpace = null)
     {
         static bool Leaving(bool eligible, Msg? reason) => eligible || reason?.Code == "reason.grace";
+        bool Room(string id) => needsSpace == null || needsSpace(id);
         var removed = actions.Where(a => a.Action == "Deleted").Select(a => (a.Kind, a.Title, a.SeasonName)).ToHashSet();
         var ids = new List<string>();
         if (s.ShowsMode == CleanupMode.Delete)
         {
-            foreach (var show in report.Shows.Where(x => x.Via != null && !x.Kept))
+            foreach (var show in report.Shows.Where(x => x.Via != null && !x.Kept && Room(x.ShowId)))
             {
                 if (s.DeleteShows && Leaving(show.Eligible, show.ReasonMsg))
                 {
@@ -1077,7 +1090,7 @@ public static class LeavingSoon
         if (s.MoviesMode == CleanupMode.Delete)
         {
             ids.AddRange(report.Movies
-                .Where(m => m.Via != null && !m.Kept && Leaving(m.Eligible, m.ReasonMsg)
+                .Where(m => m.Via != null && !m.Kept && Room(m.MovieId) && Leaving(m.Eligible, m.ReasonMsg)
                     && !removed.Contains(("Movie", m.Name + (m.Year.HasValue ? $" ({m.Year})" : ""), null)))
                 .Select(m => m.MovieId));
         }

@@ -351,6 +351,26 @@ internal static class SafetyTests
         Expect(bl.World.Collections["old"].Items.Contains(soon.Id) && !bl.World.Collections["old"].Items.Contains(soonMovie.Id), "Leaving soon: kinds not in Delete mode aren't listed (nothing is leaving)");
         await envl.StopAsync();
 
+        // Leaving soon with a free-space target: only what's on a drive that's short of space is leaving.
+        var blf = new WorldBuilder(seed: 15);
+        blf.User("u1", "Anna");
+        var shortShow = blf.Show("On The Full Drive", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1, root: "/data/tv/");
+        var roomyMovie = blf.Movie("On The Roomy Drive", inRadarr: true, gb: 1, root: "/big/movies");
+        var unknownMovie = blf.Movie("On An Unknown Drive", inRadarr: true, gb: 1, root: "/elsewhere/movies");
+        blf.WatchAll("u1", shortShow, 1);
+        blf.WatchMovie("u1", roomyMovie, true, 1);
+        blf.WatchMovie("u1", unknownMovie, true, 1);
+        blf.World.Disks.Clear();
+        blf.World.Disks.Add(("/data", 92L * GB));
+        blf.World.Disks.Add(("/big", 400L * GB));
+        var envlf = await Env.StartAsync(blf.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, GraceDays = 7, FreeSpaceTargetGb = 100, LeavingSoonCollection = true });
+        await envlf.Engine.CleanupAsync(false, true, default);
+        Expect(blf.World.Collections.Values.Single().Items.SetEquals(new[] { shortShow.Id }), "Leaving soon with a free-space target: only items on a drive short of space are listed");
+        blf.World.Disks[0] = ("/data", 300L * GB);
+        await envlf.Engine.CleanupAsync(false, true, default);
+        Expect(blf.World.Collections.Values.Single().Items.Count == 0, "Leaving soon with a free-space target: once the drive has room again, the collection empties");
+        await envlf.StopAsync();
+
         // A Jellyfin that won't put seasons in a collection: the season's show is listed instead.
         var bls = new WorldBuilder(seed: 13);
         bls.User("u1", "Anna");
