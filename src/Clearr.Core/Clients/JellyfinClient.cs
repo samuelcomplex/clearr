@@ -82,9 +82,35 @@ public class JellyfinClient
         }
 
         add.AddRange(createdWith); // check those too below
+        if (remove.Count > 0)
+        {
+            await CheckRemovedAsync(remove);
+        }
+
         if (add.Count == 0)
         {
             return (0, remove.Count, Array.Empty<string>());
+        }
+
+        // Removals can also get lost while Jellyfin is busy with the collection: check, and remove what's still there once more.
+        async Task CheckRemovedAsync(List<string> removed)
+        {
+            var still = removed;
+            foreach (var wait in new[] { 0, 2, 3, 5, 8 })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(wait), ct);
+                var now = await Members();
+                still = removed.Where(now.Contains).ToList();
+                if (still.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            foreach (var batch in still.Chunk(40))
+            {
+                await _api.DeleteAsync($"Collections/{id}/Items?Ids={string.Join(',', batch)}", ct);
+            }
         }
 
         // Jellyfin may take a moment before new items show up in the collection: look a few times before calling them refused.
