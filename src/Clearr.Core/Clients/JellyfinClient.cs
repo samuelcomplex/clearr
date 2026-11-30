@@ -81,8 +81,19 @@ public class JellyfinClient
             return (0, remove.Count, Array.Empty<string>());
         }
 
-        var now = await Members();
-        var notAdded = add.Where(x => !now.Contains(x)).ToList();
+        // Jellyfin may take a moment before new items show up in the collection: look a few times before calling them refused.
+        var notAdded = add;
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            var now = await Members();
+            notAdded = add.Where(x => !now.Contains(x)).ToList();
+            if (notAdded.Count == 0 || attempt == 5)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(2), ct);
+        }
         return (add.Count - notAdded.Count, remove.Count, notAdded);
     }
 
