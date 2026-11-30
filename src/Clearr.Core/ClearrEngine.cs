@@ -376,14 +376,23 @@ public sealed class ClearrEngine : IDisposable
 
             var (added, removed, notAdded) = await target.SyncCollectionAsync(collection, ids, ct);
 
-            // Some Jellyfin versions don't take seasons in a collection: list their show instead.
-            var seasons = notAdded.Where(_leavingSeasonShows.ContainsKey).ToList();
-            if (seasons.Count > 0)
+            // Jellyfin fills collections in the background. If shows or movies we just added aren't there yet,
+            // it's being slow: leave it, the next run checks again, and it isn't a problem yet.
+            if (notAdded.Any(x => !_leavingSeasonShows.ContainsKey(x)))
             {
-                _log.LogWarning("Jellyfin didn't add {Count} seasons to the Leaving soon collection; listing their shows instead", seasons.Count);
-                _collectionsRefuseSeasons = true;
-                ids = AsShows(ids.Where(_leavingSeasonShows.ContainsKey).ToList());
+                _log.LogInformation("Leaving soon collection: Jellyfin hasn't shown {Count} new items yet", notAdded.Count);
+                return;
+            }
+
+            // Only seasons are missing: some Jellyfin versions don't take seasons in a collection, so list their show instead.
+            // That's certain when other items went in; when only seasons were added, it's confirmed once the shows go in.
+            if (notAdded.Count > 0)
+            {
+                var othersWentIn = added > 0;
+                _log.LogWarning("Jellyfin didn't add {Count} seasons to the Leaving soon collection; listing their shows instead", notAdded.Count);
+                ids = AsShows(notAdded);
                 (added, removed, notAdded) = await target.SyncCollectionAsync(collection, ids, ct);
+                _collectionsRefuseSeasons = othersWentIn || added > 0;
             }
 
             if (notAdded.Count > 0)
