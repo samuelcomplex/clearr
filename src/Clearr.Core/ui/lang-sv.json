@@ -75,7 +75,7 @@
   "keep.kept": "Behålls",
   "keep.keepTitle": "Ta aldrig bort den här",
   "keep.keptTitle": "Behålls ({by}). Klicka för att ta bort.",
-  "keep.external": "Behålls av en {by}; ta bort den där",
+  "keep.external": "Behålls av en {by}; det är inställt utanför Clearr",
   "keep.showKept": "serien behålls",
   "keep.favourite": "Någon har markerat den som favorit i Jellyfin",
   "keptBy.Clearr": "Clearr",
@@ -335,5 +335,7 @@
   "flagTip.Sampled": "Provtittat: testade, såg bara några avsnitt, sedan inget på ett tag",
   "flagTip.Stalled": "Fastnat: såg en bra bit, sedan inget på ett tag",
   "flagTip.MidEpisode": "Slutade mitt i ett avsnitt",
-  "flagTip.MidMovie": "Slutade mitt i filmen"
+  "flagTip.MidMovie": "Slutade mitt i filmen",
+  "keep.keptBy": "Behålls av {by}",
+  "keep.alsoKeepTitle": "{why}. Behåll den här också, så att den finns kvar även om det ändras."
 }

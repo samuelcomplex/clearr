@@ -357,8 +357,16 @@
             var external = kept && keptBy && keptBy !== 'Clearr' && keptBy !== 'Sonarr tag' && keptBy !== 'Radarr tag';
             var named = /^(Sonarr|Radarr) tag (.+)$/.exec(keptBy || '');
             var by = !keptBy ? '' : has('keptBy.' + keptBy) ? t('keptBy.' + keptBy) : named ? t('keptBy.arrTagNamed', { app: named[1], tag: named[2] }) : keptBy;
+            // Kept by something outside Clearr (a root folder, a favourite, another tag): say so, and still allow a Keep of
+            // its own, so it stays kept if that changes.
+            if (external) {
+                var why = keptBy === 'Favourite' ? t('keep.favourite') : keptBy === 'Root folder' ? t('keep.rootFolder') : t('keep.external', { by: by });
+                return '<span class="cl-kept-by" title="' + esc(why) + '">' + e('keep.keptBy', { by: by }) + '</span>' +
+                    '<button type="button" class="cl-keep" data-id="' + esc(id) + '" data-kind="' + k + '" data-keep="true" title="' + e('keep.alsoKeepTitle', { why: why }) + '">' + e('keep.keep') + '</button>';
+            }
+
             return '<button type="button" class="cl-keep' + (kept ? ' cl-on' : '') + '" data-id="' + esc(id) + '" data-kind="' + k + '" data-keep="' + (!kept) + '"' +
-                (keptBy === 'Favourite' ? ' disabled title="' + e('keep.favourite') + '"' : keptBy === 'Root folder' ? ' disabled title="' + e('keep.rootFolder') + '"' : external ? ' disabled title="' + e('keep.external', { by: by }) + '"' : ' title="' + (kept ? e('keep.keptTitle', { by: by }) : e('keep.keepTitle')) + '"') +
+                ' title="' + (kept ? e('keep.keptTitle', { by: by }) : e('keep.keepTitle')) + '"' +
                 '>' + (kept ? e('keep.kept') + ' ✓' : e('keep.keep')) + '</button>';
         }
 

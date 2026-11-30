@@ -75,7 +75,7 @@
   "keep.kept": "Kept",
   "keep.keepTitle": "Never remove this",
   "keep.keptTitle": "Kept ({by}). Click to remove.",
-  "keep.external": "Kept by a {by}; remove it there",
+  "keep.external": "Kept by a {by}; that's set outside Clearr",
   "keep.showKept": "show kept",
   "keep.favourite": "Someone marked this as a favourite in Jellyfin",
   "keptBy.Clearr": "Clearr",
@@ -335,5 +335,7 @@
   "flagTip.Sampled": "Sampled: tried it, watched only a few episodes, then nothing for a while",
   "flagTip.Stalled": "Stalled: watched a good part, then nothing for a while",
   "flagTip.MidEpisode": "Stopped partway through an episode",
-  "flagTip.MidMovie": "Stopped partway through the movie"
+  "flagTip.MidMovie": "Stopped partway through the movie",
+  "keep.keptBy": "Kept by {by}",
+  "keep.alsoKeepTitle": "{why}. Keep it here as well, so it stays kept even if that changes."
 }

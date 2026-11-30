@@ -195,6 +195,12 @@ internal static class SafetyTests
         Expect(rootReport.Shows.Single(x => x.Name == "Kids Show").KeptBy == "Root folder" && rootReport.Movies.Single().KeptBy == "Root folder" && rootReport.Shows.Single(x => x.Name == "Adult Show").Eligible, "Items in a left-out root folder are kept; others aren't");
         await envr.Engine.CleanupAsync(false, true, default);
         Expect(br.World.EpisodeFiles.Any(f => f.SeriesId == kids.SonarrId) && br.World.RadarrMovies[kidsMovie.RadarrId!.Value]["movieFile"] != null && !br.World.EpisodeFiles.Any(f => f.SeriesId == adult.SonarrId), "A real cleanup leaves left-out root folders alone");
+        await envr.Engine.SetKeepAsync(kidsMovie.Id, "movie", true, default);
+        var noRoot = envr.Settings.Get();
+        noRoot.ExcludedRootFolders = new();
+        envr.Settings.Save(noRoot);
+        var (_, afterUntick, _, _) = await envr.Engine.BuildAsync(default);
+        Expect(afterUntick.Movies.Single().KeptBy == "Clearr" && afterUntick.Shows.Single(x => x.Name == "Kids Show").Eligible, "A Keep added while the root folder is kept stays when the folder is unticked");
         var (sonarrRoots, radarrRoots) = await envr.Engine.RootFoldersAsync(default);
         Expect(sonarrRoots.Contains("/media/kids/") && sonarrRoots.Contains("/media/tv/") && radarrRoots.SequenceEqual(new[] { "/media/kids-movies" }), "Root folders listed from Sonarr and Radarr");
         await envr.StopAsync();
