@@ -200,11 +200,20 @@ if (!string.IsNullOrEmpty(seerrUrl))
     Expect(login.IsSuccessStatusCode, "Seerr: set up with the Jellyfin admin (" + (int)login.StatusCode + ")");
     var libs = await Poll("Seerr to list Jellyfin libraries", async () =>
     {
-        var l = await seerr.GetFromJsonAsync<JsonArray>("api/v1/settings/jellyfin/library?sync=true");
+        var r = await seerr.PostAsync("api/v1/settings/jellyfin/library/sync", null);
+        if (!r.IsSuccessStatusCode)
+        {
+            throw new Exception((int)r.StatusCode + " " + await r.Content.ReadAsStringAsync());
+        }
+
+        var l = await r.Content.ReadFromJsonAsync<JsonArray>();
         return l is { Count: > 0 } ? l : null;
     }, 60);
-    var libIds = string.Join(",", libs.Select(x => x!["id"]!.GetValue<string>()));
-    (await seerr.GetAsync($"api/v1/settings/jellyfin/library?enable={libIds}")).EnsureSuccessStatusCode();
+    foreach (var lib in libs)
+    {
+        (await seerr.PutAsJsonAsync($"api/v1/settings/jellyfin/library/{lib!["id"]!.GetValue<string>()}", new { enabled = true })).EnsureSuccessStatusCode();
+    }
+
     (await seerr.PostAsJsonAsync("api/v1/settings/jellyfin/sync", new { start = true })).EnsureSuccessStatusCode();
     await Poll("Seerr to see The Matrix as available", async () =>
     {
