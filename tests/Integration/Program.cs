@@ -278,7 +278,18 @@ if (seasonRefused)
 
 Expect((boxAdded == 2 && members.Count == 2 && leavingIds.All(i => members.Contains(i, StringComparer.OrdinalIgnoreCase))) || seasonRefused, "Leaving soon: collection created in Jellyfin with a season and a movie (or the season reported as not taken)");
 var (_, removedFromBox, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
-var after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
+// Jellyfin removes collection items in the background, so give it a moment before looking.
+var after = new List<string>();
+for (var i = 0; i < 20; i++)
+{
+    after = (await jf.GetFromJsonAsync<JsonObject>($"Items?ParentId={boxId}"))!["Items"]!.AsArray().Select(x => x!["Id"]!.GetValue<string>()).ToList();
+    if (after.Count <= 1)
+    {
+        break;
+    }
+
+    await Task.Delay(3000);
+}
 var (again, againRemoved, _) = await jfSource.SyncCollectionAsync("Leaving soon", new[] { movie.MovieId }, default);
 Console.WriteLine($"  collection: removed {removedFromBox}, then {after.Count} left ({string.Join(",", after)}; movie {movie.MovieId}), second sync +{again} -{againRemoved}");
 var boxCount = (await jf.GetFromJsonAsync<JsonObject>("Items?Recursive=true&IncludeItemTypes=BoxSet"))!["Items"]!.AsArray().Count(x => x!["Name"]?.GetValue<string>() == "Leaving soon");
