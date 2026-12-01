@@ -6,7 +6,7 @@ namespace Clearr.Core;
 /// The heart of Clearr: who started what, who finished it, who dropped off,
 /// and whether a season/show/movie is clear to remove. Pure: no I/O.
 /// </summary>
-public static class Analyzer
+public static partial class Analyzer
 {
     /// <param name="directDeleteAvailable">The host can delete through Jellyfin (the plugin). Combined with the AllowDirectDelete setting.</param>
     public static WatchReport Build(LibrarySnapshot lib, ClearrSettings s, Func<string, bool> keptInClearr, DateTime now, bool directDeleteAvailable = false)
@@ -103,7 +103,7 @@ public static class Analyzer
             var (requestedBy, waiting) = Requesters(show.Requests.Where(q => q.Seasons.Count == 0 || (season.Number.HasValue && q.Seasons.Contains(season.Number.Value))), uid => Finished(seasonUsers, uid), users, s);
             sr.RequestedBy = requestedBy;
 
-            (sr.Eligible, sr.ReasonMsg) = Decide(sr.Users, s, now, showKept || seasonKept, block ?? waiting ?? noSonarr ?? notManaged);
+            (sr.Eligible, sr.ReasonMsg) = Decide(sr.Users, s, now, showKept || seasonKept, block ?? waiting ?? noSonarr ?? notManaged, showKept ? showKeptBy : seasonKeptBy);
             sr.Reason = sr.ReasonMsg.ToString();
             r.Seasons.Add(sr);
         }
@@ -133,7 +133,7 @@ public static class Analyzer
 
         var (showRequestedBy, showWaiting) = Requesters(show.Requests, ShowFinished, users, s);
         r.RequestedBy = showRequestedBy;
-        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, showKept, showBlock ?? showWaiting ?? noSonarr ?? notManaged);
+        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, showKept, showBlock ?? showWaiting ?? noSonarr ?? notManaged, showKeptBy);
         r.Reason = r.ReasonMsg.ToString();
 
         // Daily shows: never removed whole or by season; each watched episode goes on its own, through Sonarr only.
@@ -201,7 +201,7 @@ public static class Analyzer
             : new Msg("block.notInRadarr");
         var (requestedBy, waiting) = Requesters(movie.Requests, uid => Finished(r.Users, uid), users, s);
         r.RequestedBy = requestedBy;
-        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, kept, block ?? waiting);
+        (r.Eligible, r.ReasonMsg) = Decide(r.Users, s, now, kept, block ?? waiting, keptBy);
         r.Reason = r.ReasonMsg.ToString();
         return r;
     }
@@ -319,7 +319,26 @@ public static class Analyzer
         return p;
     }
 
-    internal static (bool, Msg) Decide(List<UserProgress> users, ClearrSettings s, DateTime now, bool kept, Msg? block)
+    /// <summary>Why something everyone finished stays: names what keeps it (a Keep, a tag, the root folder, a favourite).</summary>
+    public static Msg KeptReason(string? keptBy)
+    {
+        var named = keptBy == null ? null : ArrTagNamed().Match(keptBy);
+        return keptBy switch
+        {
+            "Clearr" => new Msg("reason.keptClearr"),
+            "Sonarr tag" or "Radarr tag" => new Msg("reason.keptArrTag", new() { ["app"] = keptBy[..6] }),
+            "Jellyfin tag" => new Msg("reason.keptJellyfinTag"),
+            "Root folder" => new Msg("reason.keptRootFolder"),
+            "Favourite" => new Msg("reason.keptFavourite"),
+            _ when named is { Success: true } => new Msg("reason.keptArrTagNamed", new() { ["app"] = named.Groups[1].Value, ["tag"] = named.Groups[2].Value }),
+            _ => new Msg("reason.kept"),
+        };
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("^(Sonarr|Radarr) tag (.+)$")]
+    private static partial System.Text.RegularExpressions.Regex ArrTagNamed();
+
+    internal static (bool, Msg) Decide(List<UserProgress> users, ClearrSettings s, DateTime now, bool kept, Msg? block, string? keptBy = null)
     {
         var starters = users.Where(u => u.Status != WatchStatus.NotStarted).ToList();
         if (starters.Count == 0)
@@ -343,7 +362,7 @@ public static class Analyzer
 
         if (kept)
         {
-            return (false, new Msg("reason.kept"));
+            return (false, KeptReason(keptBy));
         }
 
         if (block != null)

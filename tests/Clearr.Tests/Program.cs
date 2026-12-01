@@ -481,6 +481,19 @@ Expect(Clearr.Api.Security.Check(From("192.168.1.20", "/api/report"), lanAuth) =
 Expect(Clearr.Api.Security.Check(From("203.0.113.9", "/api/report"), lanAuth) is { Status: 401 } && Clearr.Api.Security.Check(From("::ffff:8.8.8.8", "/api/settings"), lanAuth) is { Status: 401 }, "No password: internet addresses refused");
 Expect(Clearr.Api.Security.Check(From("203.0.113.9", "/api/status"), lanAuth) == null, "No password: status stays reachable so the page can explain");
 
+// The reason for something kept names what keeps it, in every language.
+{
+    string En(string? by) => Messages.Render(Analyzer.KeptReason(by), "en");
+    Expect(En("Root folder").Contains("root folder") && En("Clearr").Contains("Keep in Clearr") && En("Sonarr tag").Contains("keep tag in Sonarr")
+        && En("Radarr tag 4K").Contains("“4K” tag in Radarr") && En("Jellyfin tag").Contains("in Jellyfin") && En("Favourite").Contains("favourite") && En(null) == "Everyone finished, but it's marked keep",
+        "Kept reason: names the root folder, Keep, a tag (and which) or a favourite");
+    Expect(Messages.Render(Analyzer.KeptReason("Radarr tag 4K"), "sv").Contains("”4K” i Radarr") && Messages.Render(Analyzer.KeptReason("Root folder"), "sv").Contains("rotmapp"), "Kept reason: translated");
+    var built = (await svc.BuildAsync(default)).Report;
+    var keptReasons = built.Shows.Select(x => (x.KeptBy, x.ReasonMsg)).Concat(built.Shows.SelectMany(x => x.Seasons).Select(x => (x.KeptBy, x.ReasonMsg))).Concat(built.Movies.Select(x => (x.KeptBy, x.ReasonMsg)))
+        .Where(x => x.KeptBy != null && x.ReasonMsg?.Code.StartsWith("reason.kept", StringComparison.Ordinal) == true).ToList();
+    Expect(keptReasons.Count > 0 && keptReasons.All(x => x.ReasonMsg!.Code != "reason.kept"), $"Kept reason: reports use the specific wording ({keptReasons.Count} kept items checked)");
+}
+
 // Debug logging: every call to the servers and every decision is logged, and no API key ever is.
 {
     var cap = new CapturingLogger();
