@@ -548,8 +548,8 @@ internal static class SafetyTests
         sh.Snap.Shows.Add(new ShowInfo { Id = "Empty", Name = "Empty", Status = "Ended", ArrId = 91, Seasons = { Lib.Season("Empty", 1, 0, "") } });
         sh.WatchAll("u1", shapes, 30);
         var shr = sh.Build(new ClearrSettings { GraceDays = 0 });
-        var sr = shr.Shows.Single();
-        expect(shr.Shows.Count == 1, "A show without episodes isn't listed");
+        var sr = shr.Shows.Single(x => x.Name == "Shapes");
+        expect(shr.Shows.All(x => x.Name != "Empty"), "A show without episodes isn't listed");
         expect(sr.Seasons.Select(x => x.Number).SequenceEqual(new int?[] { 1, 2, null }) && sr.EpisodeCount == 4, "Seasons: specials left out (the option is off), empty seasons skipped, in number order with unnumbered ones last");
         expect(sr.Seasons.Select(x => x.Name).SequenceEqual(new[] { "Pilot Season", "Season 2", "Extras" }), "Seasons: Jellyfin's name, or \"Season N\" when it has none");
         expect(sr.Seasons[0].Eligible && !sr.Seasons[1].Eligible, "Continuing show: the newest season with episodes is protected, even when an empty next season is already listed");
