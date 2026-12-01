@@ -648,7 +648,8 @@ internal static class SafetyTests
         }
 
         expect(violations.Count == 0, $"Randomized: {worlds} random libraries, {realRuns} real cleanups, {deletedItems} items deleted, {violations.Count} rule violations");
-        expect(realRuns > 40 && deletedItems > 40 && deletedMovies > 5 && listedMovies > 5, $"Randomized: the random libraries actually exercise deletion ({deletedMovies} movies removed, {listedMovies} movies only listed in mixed runs)");
+        // The thresholds assume the full 300 worlds; fewer (CLEARR_SAFETY_WORLDS) are a quicker, weaker run.
+        expect(worlds < 300 || (realRuns > 40 && deletedItems > 40 && deletedMovies > 5 && listedMovies > 5), $"Randomized: the random libraries actually exercise deletion ({deletedMovies} movies removed, {listedMovies} movies only listed in mixed runs)");
     }
 
     /// <summary>The cleanup rules written out again from the README, independent of Analyzer.</summary>
