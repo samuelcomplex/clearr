@@ -2,7 +2,7 @@ import js from "@eslint/js";
 import globals from "globals";
 
 export default [
-  { ignores: ["**/bin/**", "**/obj/**", "node_modules/**"] },
+  { ignores: ["**/bin/**", "**/obj/**", "node_modules/**", "playwright-report/**", "test-results/**"] },
   js.configs.recommended,
   {
     files: ["src/**/*.js"],
@@ -19,7 +19,12 @@ export default [
     },
   },
   {
-    files: ["tests/**/*.mjs"],
+    files: ["tests/**/*.mjs", "*.config.mjs"],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.node } },
+  },
+  {
+    // Browser tests: code passed to page.evaluate() runs in the page.
+    files: ["tests/browser/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 ];

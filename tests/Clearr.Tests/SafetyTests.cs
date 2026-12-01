@@ -14,6 +14,7 @@ internal static class SafetyTests
 
     public static async Task<int> RunAsync()
     {
+        Clearr.Clients.JellyfinClient.CollectionWaitScale = 0.01;
         var fails = 0;
         void Expect(bool ok, string what)
         {
@@ -25,7 +26,8 @@ internal static class SafetyTests
         }
 
         await Scenarios(Expect);
-        await Randomized(Expect, worlds: 300);
+        // CLEARR_SAFETY_WORLDS lowers the count where speed matters more (mutation testing runs this once per change).
+        await Randomized(Expect, worlds: int.TryParse(Environment.GetEnvironmentVariable("CLEARR_SAFETY_WORLDS"), out var n) && n > 0 ? n : 300);
         return fails;
     }
 

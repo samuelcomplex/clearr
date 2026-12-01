@@ -3,3 +3,5 @@ obj/
 config/
 *.user
 node_modules/
+playwright-report/
+test-results/

@@ -15,6 +15,9 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and, for the J
 ```sh
 dotnet run --project src/Clearr                 # the app on http://localhost:8585
 dotnet run --project tests/Clearr.Tests         # all tests, against built-in fake Jellyfin/Sonarr/Radarr
+dotnet run --project tests/Clearr.Tests safety  # only the deletion safety tests
+npm run test:ui                                 # UI smoke test (simulated browser)
+npx playwright install chromium && npm run test:browser   # the demo in real Chromium: desktop, phone, accessibility
 dotnet run --project tools/Demo                 # a demo household on http://127.0.0.1:6567
 ```
 

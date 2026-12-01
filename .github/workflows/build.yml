@@ -22,7 +22,48 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-      - run: dotnet run --project tests/Clearr.Tests
+      - name: Tests, with code coverage
+        run: |
+          dotnet tool install -g dotnet-coverage
+          dotnet build tests/Clearr.Tests -nologo
+          dotnet-coverage collect -f cobertura -o coverage.cobertura.xml "dotnet tests/Clearr.Tests/bin/Debug/net10.0/Clearr.Tests.dll" | tee test.log
+          grep -q "ALL PASSED" test.log
+      - name: Coverage summary
+        if: always()
+        run: |
+          dotnet tool install -g dotnet-reportgenerator-globaltool
+          reportgenerator -reports:coverage.cobertura.xml -targetdir:coverage -reporttypes:"Html;MarkdownSummaryGithub" -assemblyfilters:"+Clearr;+Clearr.Core"
+          cat coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  browser:
+    # The real app in real Chromium, on a desktop and a phone screen: script errors, layout and accessibility (axe).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: dotnet build tools/Demo -nologo
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
 
   container:
     # Builds the image and checks it really runs: health check, PUID/PGID, owner-only secret files.
@@ -37,6 +78,14 @@ jobs:
           tags: clearr:ci
       - name: Image size
         run: docker image ls clearr:ci --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+      - name: Known vulnerabilities in the image (fixable high and critical fail the build)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: clearr:ci
+          scanners: vuln
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - name: Runs as PUID/PGID and becomes healthy
         run: |
           mkdir -p "$RUNNER_TEMP/cfg"
@@ -69,7 +118,7 @@ jobs:
           [ "$(stat -c %u "$RUNNER_TEMP/cfg/api.key")" = 1234 ]
 
   image:
-    needs: [test, container]
+    needs: [test, browser, container]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

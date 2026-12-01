@@ -1,0 +1,57 @@
+name: Mutation testing
+
+# Stryker.NET deliberately breaks the deletion rules (Analyzer, settings) one change at a time and
+# checks that the safety tests notice. Each surviving change is a rule the tests don't really guard.
+# Weekly, because it runs the safety tests once per change; the HTML report is attached to the run.
+
+on:
+  schedule:
+    - cron: "5 1 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install -g dotnet-stryker
+      - name: Run Stryker
+        working-directory: tests/Clearr.Mutation
+        env:
+          CLEARR_SAFETY_WORLDS: "120"
+        run: dotnet stryker --output "$GITHUB_WORKSPACE/stryker"
+      - name: Summary
+        if: always()
+        run: |
+          f=$(find stryker -name mutation-report.json | head -1)
+          [ -n "$f" ] || exit 0
+          python3 - "$f" >> "$GITHUB_STEP_SUMMARY" <<'PY'
+          import json, sys, collections
+          r = json.load(open(sys.argv[1]))
+          print("| File | Killed | Survived | Timeout | No coverage | Score |\n|---|---|---|---|---|---|")
+          for name, f in r["files"].items():
+              c = collections.Counter(m["status"] for m in f["mutants"])
+              detected = c["Killed"] + c["Timeout"]
+              valid = detected + c["Survived"] + c["NoCoverage"]
+              print(f"| {name.split('/')[-1]} | {c['Killed']} | {c['Survived']} | {c['Timeout']} | {c['NoCoverage']} | {100 * detected / valid if valid else 100:.0f}% |")
+          print("\n**Survivors**\n")
+          for name, f in r["files"].items():
+              lines = f["source"].split("\n")
+              for m in f["mutants"]:
+                  if m["status"] == "Survived":
+                      ln = m["location"]["start"]["line"]
+                      print(f"- `{name.split('/')[-1]}:{ln}` {m['mutatorName']}: `{lines[ln - 1].strip()[:120]}` → `{m.get('replacement', '')[:80]}`")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutation-report
+          path: stryker/
+          retention-days: 30

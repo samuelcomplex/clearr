@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "project": "Clearr.Core.csproj",
+    "test-projects": ["Clearr.Mutation.csproj"],
+    "mutate": ["**/Analyzer.cs", "**/Settings.cs"],
+    "coverage-analysis": "off",
+    "reporters": ["html", "json", "progress", "cleartext"],
+    "thresholds": { "high": 85, "low": 70, "break": 0 },
+    "additional-timeout": 30000
+  }
+}

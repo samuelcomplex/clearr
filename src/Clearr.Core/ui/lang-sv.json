@@ -36,6 +36,7 @@
   "filter.unmanaged": "Inte i Sonarr/Radarr",
   "filter.unmanagedShows": "Inte i Sonarr",
   "filter.unmanagedMovies": "Inte i Radarr",
+  "library.filter": "Visa",
   "library.search": "Sök",
   "library.refresh": "Uppdatera",
   "library.preview": "Förhandsgranska rensning",

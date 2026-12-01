@@ -53,14 +53,14 @@ var star = Show("Starfall Academy", "Continuing", new[] { 12, 12, 12 }); Watch("
 var road = Show("The Long Road", "Continuing", new[] { 10, 10 }); Watch("sam", E(road), 20); Watch("robin", E(road), 18);
 var local = Show("Home Videos", "Ended", new[] { 6 }, managed: false); Watch("alex", E(local), 90);
 
-void Movie(string name, int year, double gb, bool managed = true)
+void Movie(string name, int year, double gb, bool managed = true, string root = "/movies")
 {
     var m = new FakeWorld.Movie(Id(), name, year, 5000 + radarrId, new());
     w.Movies.Add(m);
-    if (managed) w.RadarrMovies[radarrId] = new JsonObject { ["id"] = radarrId, ["title"] = name, ["tmdbId"] = m.Tmdb, ["monitored"] = true, ["hasFile"] = true, ["tags"] = new JsonArray(), ["movieFile"] = new JsonObject { ["id"] = 9000 + radarrId, ["size"] = (long)(gb * GB) } };
+    if (managed) w.RadarrMovies[radarrId] = new JsonObject { ["id"] = radarrId, ["title"] = name, ["tmdbId"] = m.Tmdb, ["monitored"] = true, ["hasFile"] = true, ["tags"] = new JsonArray(), ["rootFolderPath"] = root, ["movieFile"] = new JsonObject { ["id"] = 9000 + radarrId, ["size"] = (long)(gb * GB) } };
     radarrId++;
 }
-Movie("Northern Signal", 2021, 9.4); Movie("The Glass Orchard", 2019, 6.2); Movie("Low Tide", 2023, 12.8); Movie("Ember & Ash", 2022, 7.1); Movie("Weekend Trip", 2018, 3.3, managed: false);
+Movie("Northern Signal", 2021, 9.4); Movie("The Glass Orchard", 2019, 6.2); Movie("Low Tide", 2023, 12.8); Movie("Ember & Ash", 2022, 7.1); Movie("Weekend Trip", 2018, 3.3, managed: false); Movie("Little Lanterns", 2017, 4.6, root: "/kids");
 w.UserData[("alex", w.Movies[0].Id)] = (true, 0, now.AddDays(-20)); w.UserData[("sam", w.Movies[0].Id)] = (true, 0, now.AddDays(-19));
 w.UserData[("robin", w.Movies[1].Id)] = (false, 25_000_000_000, now.AddDays(-45));
 w.UserData[("kim", w.Movies[2].Id)] = (false, 9_000_000_000, now.AddDays(-1));
@@ -75,6 +75,7 @@ new SettingsStore(paths).Save(new ClearrSettings
     Jellyfin = new() { Url = url + "/jf", ApiKey = "jf-key" },
     Sonarr = new() { Url = url + "/sonarr", ApiKey = "sonarr-key" },
     Radarr = new() { Url = url + "/radarr", ApiKey = "radarr-key" },
+    ExcludedRootFolders = new() { "/kids" },
 });
 new KeepStore(paths).Set(paper.Id, true);
 new KeepStore(paths).Set(star.Seasons[1].Id, true);

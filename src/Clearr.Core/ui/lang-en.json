@@ -36,6 +36,7 @@
   "filter.unmanaged": "Not in Sonarr/Radarr",
   "filter.unmanagedShows": "Not in Sonarr",
   "filter.unmanagedMovies": "Not in Radarr",
+  "library.filter": "Show",
   "library.search": "Search",
   "library.refresh": "Refresh",
   "library.preview": "Preview cleanup",

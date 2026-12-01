@@ -8,7 +8,8 @@
     --cl-accent: #2bc4a5;
     --cl-accent-dark: #1e9c83;
     --cl-orange: #ff9800;
-    --cl-red: #e5484d;
+    --cl-red: #ff6369;
+    --cl-red-strong: #c62a30;
     color: var(--cl-text);
     font-size: 14px;
     line-height: 1.45;
@@ -29,7 +30,7 @@
 .clearr .cl-btn:hover { border-color: #555; }
 .clearr .cl-btn.cl-primary { background: var(--cl-accent); border-color: var(--cl-accent); color: #062019; font-weight: 600; }
 .clearr .cl-btn.cl-primary:hover { background: var(--cl-accent-dark); }
-.clearr .cl-btn.cl-danger { background: var(--cl-red); border-color: var(--cl-red); color: #fff; font-weight: 600; }
+.clearr .cl-btn.cl-danger { background: var(--cl-red-strong); border-color: var(--cl-red-strong); color: #fff; font-weight: 600; }
 .clearr .cl-btn.cl-small { padding: 4px 10px; font-size: 12px; }
 .clearr .cl-btn:disabled { opacity: .5; cursor: default; }
 .clearr input, .clearr select { background: #1a1a1a; color: var(--cl-text); border: 1px solid var(--cl-border); border-radius: 4px; padding: 7px 9px; font: inherit; }
@@ -64,7 +65,7 @@
 .clearr .cl-st-NotStarted { opacity: .5; border-color: var(--cl-border); }
 .clearr .cl-flagged { background: rgba(255,152,0,.2) !important; border-color: rgba(255,152,0,.7) !important; }
 .clearr .cl-pill { font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 10px; white-space: nowrap; }
-.clearr .cl-pill-ready { background: var(--cl-red); color: #fff; }
+.clearr .cl-pill-ready { background: var(--cl-red-strong); color: #fff; }
 .clearr .cl-pill-partial { background: var(--cl-orange); color: #241500; }
 .clearr .cl-pill-unmanaged { background: #444; color: #ccc; font-weight: 600; }
 .clearr .cl-keep { font: inherit; font-size: 12px; padding: 2px 10px; border-radius: 10px; border: 1px solid #555; background: transparent; color: var(--cl-text); cursor: pointer; white-space: nowrap; }
@@ -126,8 +127,13 @@
     color: var(--cl-text); font-size: 13px; line-height: 1.45; font-weight: normal; white-space: normal; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
 }
 .clearr .cl-info.cl-tip-left:hover::after, .clearr .cl-info.cl-tip-left:focus::after { left: auto; right: -10px; }
+/* On a phone the tip becomes a strip along the bottom of the screen, so it never runs off the side. */
+@media (max-width: 760px) {
+    .clearr .cl-info:hover::after, .clearr .cl-info:focus::after, .clearr .cl-info.cl-tip-left:hover::after, .clearr .cl-info.cl-tip-left:focus::after { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
+}
 .clearr .cl-kept-by { font-size: 12px; color: var(--cl-muted); margin-right: 6px; white-space: nowrap; }
 .clearr .cl-letgo { background: none; border: 1px solid var(--cl-border); color: var(--cl-muted); border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; margin-right: 6px; }
+.clearr [data-el=logFiles] a { color: var(--cl-accent); text-decoration: underline; }
 .clearr .cl-letgo:hover { color: var(--cl-red); border-color: var(--cl-red); }
 
 .cl-modal-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; padding: 16px; }

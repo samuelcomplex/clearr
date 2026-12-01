@@ -6,6 +6,9 @@ namespace Clearr.Clients;
 /// <summary>Reads users, shows, seasons, episodes, movies and each user's played/resume state.</summary>
 public class JellyfinClient
 {
+    /// <summary>Scales the pauses while waiting for Jellyfin to update a collection. Tests set it near 0; real servers need the full waits.</summary>
+    public static double CollectionWaitScale { get; set; } = 1.0;
+
     private const int Page = 1000;
 
     /// <summary>Requests in flight at once: fast on big libraries, gentle on small servers.</summary>
@@ -98,7 +101,7 @@ public class JellyfinClient
             var still = removed;
             foreach (var wait in new[] { 0, 2, 3, 5, 8 })
             {
-                await Task.Delay(TimeSpan.FromSeconds(wait), ct);
+                await Task.Delay(TimeSpan.FromSeconds(wait * CollectionWaitScale), ct);
                 var now = await Members();
                 still = removed.Where(now.Contains).ToList();
                 if (still.Count == 0)
@@ -119,7 +122,7 @@ public class JellyfinClient
             var missing = items;
             foreach (var wait in new[] { 0, 2, 3, 5, 8, 12 })
             {
-                await Task.Delay(TimeSpan.FromSeconds(wait), ct);
+                await Task.Delay(TimeSpan.FromSeconds(wait * CollectionWaitScale), ct);
                 var now = await Members();
                 missing = items.Where(x => !now.Contains(x)).ToList();
                 if (missing.Count == 0)

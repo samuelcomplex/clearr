@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Wraps the deletion safety tests as an MSTest test so Stryker.NET can run them against mutated code.
+       See .github/workflows/mutation.yml. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.9.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.9.3" />
+    <ProjectReference Include="../../src/Clearr.Core/Clearr.Core.csproj" />
+    <Compile Include="../Clearr.Tests/SafetyTests.cs" Link="SafetyTests.cs" />
+    <Compile Include="../Clearr.Tests/FakeServers.cs" Link="FakeServers.cs" />
+    <Compile Include="../Clearr.Tests/TestHelpers.cs" Link="TestHelpers.cs" />
+  </ItemGroup>
+</Project>

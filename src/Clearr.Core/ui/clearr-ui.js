@@ -123,10 +123,10 @@
             '<section class="cl-page" data-page="library">' +
             '  <h1 data-el="libTitle"></h1>' +
             '  <div class="cl-toolbar">' +
-            '    <select data-el="filter">' +
+            '    <select data-el="filter" aria-label="' + e('library.filter') + '">' +
             ['all', 'ready', 'flagged', 'watching', 'untouched', 'kept', 'unmanaged'].map(function (f) { return '<option value="' + f + '">' + e('filter.' + f) + '</option>'; }).join('') +
             '    </select>' +
-            '    <input type="search" data-el="search" placeholder="' + e('library.search') + '">' +
+            '    <input type="search" data-el="search" placeholder="' + e('library.search') + '" aria-label="' + e('library.search') + '">' +
             '    <button class="cl-btn" data-el="refresh">' + e('library.refresh') + '</button>' +
             '    <button class="cl-btn" data-el="preview">' + e('library.preview') + '</button>' +
             '    <button class="cl-btn cl-danger cl-hidden" data-el="deleteNow">' + e('library.deleteNow') + '</button>' +
@@ -361,6 +361,7 @@
         // A small dialog in place of the browser's confirm: a title, paragraphs, optional extra content, Cancel and OK.
         function dialog(o) {
             return new Promise(function (resolve) {
+                var opener = document.activeElement;
                 var wrap = document.createElement('div');
                 wrap.className = 'cl-modal-back';
                 wrap.innerHTML = '<div class="cl-modal" role="dialog" aria-modal="true" aria-labelledby="cl-modal-title">' +
@@ -375,9 +376,21 @@
                     if (o.read) o.read(wrap, result);
                     wrap.remove();
                     document.removeEventListener('keydown', onKey);
+                    // Back to where the user was, if that's still on the page.
+                    if (opener && opener.focus && document.contains(opener)) opener.focus();
                     resolve(result);
                 };
-                var onKey = function (ev) { if (ev.key === 'Escape') done(false); };
+                // Escape cancels; Tab cycles inside the dialog so keyboard users can't end up behind it.
+                var onKey = function (ev) {
+                    if (ev.key === 'Escape') { done(false); return; }
+                    if (ev.key !== 'Tab') return;
+                    var f = [].slice.call(wrap.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')).filter(function (x) { return !x.disabled; });
+                    if (!f.length) return;
+                    var first = f[0], last = f[f.length - 1];
+                    if (!wrap.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+                    else if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+                    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+                };
                 document.addEventListener('keydown', onKey);
                 wrap.addEventListener('click', function (ev) {
                     if (ev.target === wrap) { done(false); return; }

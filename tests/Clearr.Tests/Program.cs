@@ -9,6 +9,15 @@ using Clearr.Tests;
 using Microsoft.Extensions.Logging.Abstractions;
 using Clearr.Clients;
 
+// Fake servers answer at once, so the waits for a real Jellyfin's collections only slow the tests down.
+JellyfinClient.CollectionWaitScale = 0.01;
+
+// "safety" runs only the deletion safety tests (used by mutation testing).
+if (args.Contains("safety"))
+{
+    return await SafetyTests.RunAsync() == 0 ? 0 : 1;
+}
+
 var fails = 0;
 void Expect(bool ok, string what)
 {
@@ -479,21 +488,3 @@ await fake.StopAsync();
 Console.WriteLine(fails == 0 ? "\nALL PASSED" : $"\n{fails} FAILED");
 try { Directory.Delete(tmp, true); } catch { }
 return fails == 0 ? 0 : 1;
-
-internal class FakeDeleter : IDirectDeleter
-{
-    public List<string> Deleted { get; } = new();
-
-    public long Measure(DirectTarget t) => 123;
-
-    public string Delete(DirectTarget t)
-    {
-        Deleted.Add($"{t.Kind}:{t.ItemId}");
-        return "deleted through Jellyfin";
-    }
-}
-
-internal class SimpleFactory : IHttpClientFactory
-{
-    public HttpClient CreateClient(string name) => new(new HttpClientHandler { UseProxy = false });
-}
