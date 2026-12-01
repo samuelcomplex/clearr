@@ -661,6 +661,12 @@ internal static class SafetyTests
         dl.WatchAll("u1", news, 30);
         dl.Kept.Add(news.Seasons[0].Id);
         expect(dl.Build(new ClearrSettings { GraceDays = 0, DailyTag = "daily" }).Shows.Single().ReadyEpisodes.Select(e => (e.Season, e.Number)).SequenceEqual(new[] { (2, 1), (2, 2) }), "Daily show: episodes of a kept season are never ready to go");
+        var ut = new Lib("Anna");
+        var unknownTag = ut.Show("Unknown Tag", "Continuing", 2, 2);
+        unknownTag.ArrTags.Add(""); // a tag id Sonarr's tag list doesn't have comes through with no label
+        ut.WatchAll("u1", unknownTag, 30);
+        var utr = ut.Build(new ClearrSettings { GraceDays = 0, DailyTag = "" }).Shows.Single();
+        expect(utr is { Daily: false, ReadyEpisodes.Count: 0 } && utr.Seasons[0].Eligible && !utr.Seasons[1].Eligible, "Daily shows off: a tag without a label doesn't make a show daily (its newest season stays protected)");
 
         // Who started, who's still watching, who dropped off.
         var p = new Lib("Anna", "Bjorn", "Cleo", "Dana");

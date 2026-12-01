@@ -151,7 +151,10 @@ public static class FakeServers
         }
 
         // ---------------- Jellyfin (PascalCase JSON, like the real thing) ----------------
-        var pascal = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = null };
+        // Read-only up front: Results.Json otherwise sets a resolver on first use, and two requests doing that at once
+        // made the fake answer HTTP 500 now and then (a random failure in the safety tests, worst under mutation testing).
+        var pascal = new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = null, TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver() };
+        pascal.MakeReadOnly();
         IResult P(object o) => Results.Json(o, pascal);
         bool JfAuth(HttpContext c) => c.Request.Headers.Authorization.ToString().Contains("Token=\"jf-key\"");
 
