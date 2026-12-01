@@ -343,21 +343,30 @@ var sc = new Clearr.Clients.SonarrClient(new HttpClient(), new ConnectionSetting
 // Sonarr rescans the show after the deletions above, and its episode list can briefly lack file ids meanwhile.
 // (Clearr itself then just skips the episode until the next run.)
 Clearr.Clients.SonarrClient.SonarrEpisode? s2e = null;
-for (var i = 0; i < 20 && s2e == null; i++)
+for (var i = 0; i < 40 && s2e == null; i++)
 {
     s2e = (await sc.EpisodesAsync(seriesId, default)).FirstOrDefault(e => e.Season == 2 && e.FileId != null);
     if (s2e == null)
     {
+        // Still not linked after 30 s: ask Sonarr for another rescan, as its next scheduled one would.
+        if (i == 10)
+        {
+            await sonarr.PostAsJsonAsync("api/v3/command", new { name = "RescanSeries", seriesId });
+        }
+
         await Task.Delay(3000);
     }
 }
 
 if (s2e == null)
 {
-    var raw = await sonarr.GetStringAsync($"api/v3/episode?seriesId={seriesId}");
-    var rawFiles = await sonarr.GetStringAsync($"api/v3/episodefile?seriesId={seriesId}");
-    Console.WriteLine("  Sonarr episodes: " + (raw.Length > 1500 ? raw[..1500] : raw));
-    Console.WriteLine("  Sonarr files: " + (rawFiles.Length > 800 ? rawFiles[..800] : rawFiles));
+    var raw = JsonNode.Parse(await sonarr.GetStringAsync($"api/v3/episode?seriesId={seriesId}"))!.AsArray()
+        .Where(e => e!["seasonNumber"]!.GetValue<int>() > 0)
+        .Select(e => $"S{e!["seasonNumber"]}E{e["episodeNumber"]} hasFile={e["hasFile"]} episodeFileId={e["episodeFileId"]}");
+    var rawFiles = JsonNode.Parse(await sonarr.GetStringAsync($"api/v3/episodefile?seriesId={seriesId}"))!.AsArray()
+        .Select(f => $"id={f!["id"]} season={f["seasonNumber"]} {f["relativePath"]}");
+    Console.WriteLine("  Sonarr episodes: " + string.Join("; ", raw));
+    Console.WriteLine("  Sonarr files: " + string.Join("; ", rawFiles));
 }
 
 Expect(s2e != null, "Sonarr episode list: season 2's episode has its file id");
