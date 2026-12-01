@@ -645,10 +645,14 @@ internal static class SafetyTests
         sameName.Requests.AddRange(new[] { new MediaRequest { UserId = "u1", Name = "Sam" }, new MediaRequest { UserId = "u3", Name = "Sam" } });
         rm.Play("u1", others.Id, true, 0, At.AddDays(-30));
         rm.Play("u1", sameName.Id, true, 0, At.AddDays(-30));
+        var idLike = rm.Movie("Name Like An Id");
+        idLike.Requests.AddRange(new[] { new MediaRequest { Name = "u3" }, new MediaRequest { UserId = "u3", Name = "Cleo" } });
+        rm.Play("u1", idLike.Id, true, 0, At.AddDays(-30));
         var rmr = rm.Build(new ClearrSettings { GraceDays = 0, WaitForRequester = true, ExcludedUserIds = new() { "u2" } });
         var ob = rmr.Movies.Single(x => x.Name == "Asked By Others");
         expect(ob.Eligible && ob.RequestedBy.Count == 3 && ob.RequestedBy.Where(x => x.UserId == null).Select(x => x.Name).SequenceEqual(new[] { "Stranger", "Guest" }), "Wait for the requester: ignored and unmatched requesters don't hold anything back, and each unmatched one is listed");
         expect(rmr.Movies.Single(x => x.Name == "Same Name") is { Eligible: false } sn && sn.RequestedBy.Count == 2, "Wait for the requester: two people with the same name in Seerr are still two requesters");
+        expect(rmr.Movies.Single(x => x.Name == "Name Like An Id") is { Eligible: false } il && il.RequestedBy.Count == 2 && il.ReasonMsg?.Code == "reason.blocked", "Wait for the requester: an unmatched requester whose name looks like a user id doesn't hide that user's request");
 
         // Daily shows: a kept season's episodes stay.
         var dl = new Lib("Anna");
