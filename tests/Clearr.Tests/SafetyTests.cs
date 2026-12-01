@@ -25,6 +25,8 @@ internal static class SafetyTests
             }
         }
 
+        AnalyzerRules(Expect);
+        SettingsChecks(Expect);
         await Scenarios(Expect);
         // CLEARR_SAFETY_WORLDS lowers the count where speed matters more (mutation testing runs this once per change).
         await Randomized(Expect, worlds: int.TryParse(Environment.GetEnvironmentVariable("CLEARR_SAFETY_WORLDS"), out var n) && n > 0 ? n : 300);
@@ -420,6 +422,337 @@ internal static class SafetyTests
         var env4 = await Env.StartAsync(b4.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, GraceDays = 7 });
         var r4 = await env4.Engine.CleanupAsync(false, true, default);
         Expect(b4.World.Log.Count == 0 && r4.Actions.Count == 0, "Grace period and an active viewer both block deletion (Cleo never started and doesn't matter)");
+        await env4.StopAsync();
+
+        // Plugin with the Jellyfin fallback: what Sonarr/Radarr manage still goes through them; only the rest goes through Jellyfin.
+        var bj = new WorldBuilder(seed: 16);
+        bj.User("u1", "Anna");
+        var viaSonarr = bj.Show("Through Sonarr", "Ended", new[] { 1 }, inSonarr: true, gbPerFile: 1);
+        var onlyJf = bj.Show("Only In Jellyfin", "Ended", new[] { 1 }, inSonarr: false, gbPerFile: 1);
+        var viaRadarr = bj.Movie("Through Radarr", inRadarr: true, gb: 1);
+        var onlyJfMovie = bj.Movie("Movie Only In Jellyfin", inRadarr: false, gb: 1);
+        bj.WatchAll("u1", viaSonarr, 30);
+        bj.WatchAll("u1", onlyJf, 30);
+        bj.WatchMovie("u1", viaRadarr, true, 30);
+        bj.WatchMovie("u1", onlyJfMovie, true, 30);
+        var envj = await Env.StartAsync(bj.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete });
+        await envj.Engine.CleanupAsync(false, true, default);
+        Expect(!bj.World.EpisodeFiles.Any(f => f.SeriesId == viaSonarr.SonarrId) && bj.World.RadarrMovies[viaRadarr.RadarrId!.Value]["movieFile"] == null, "App: what Sonarr/Radarr manage is removed through them");
+        var appTouchedJf = envj.Deleter.Deleted.Count;
+        await envj.DirectEngine.CleanupAsync(false, true, default);
+        Expect(appTouchedJf == 0 && envj.Deleter.Deleted.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(new[] { "Movie:" + onlyJfMovie.Id, "Show:" + onlyJf.Id }.OrderBy(x => x, StringComparer.Ordinal)), "Plugin fallback: only items Sonarr/Radarr don't manage are deleted through Jellyfin");
+        await envj.StopAsync();
+    }
+
+    // ------------------------------------------------------------------ the rules, checked directly
+
+    private static readonly DateTime At = new(2026, 6, 15, 12, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>A hand-built library, for checking Analyzer's rules exactly (fixed clock, no fake servers).</summary>
+    private sealed class Lib
+    {
+        private int _arrId;
+
+        public Lib(params string[] names)
+        {
+            for (var i = 0; i < names.Length; i++)
+            {
+                Snap.Users.Add(new MediaUser("u" + (i + 1), names[i]));
+            }
+        }
+
+        public LibrarySnapshot Snap { get; } = new() { SonarrConnected = true, RadarrConnected = true };
+
+        public HashSet<string> Kept { get; } = new();
+
+        /// <summary>A show in Sonarr with seasons 1, 2 … holding the given numbers of episodes.</summary>
+        public ShowInfo Show(string name, string status, params int[] eps)
+        {
+            var show = new ShowInfo { Id = name, Name = name, Status = status, ArrId = ++_arrId };
+            for (var n = 1; n <= eps.Length; n++)
+            {
+                show.Seasons.Add(Season(name, n, eps[n - 1], ""));
+            }
+
+            Snap.Shows.Add(show);
+            return show;
+        }
+
+        public static SeasonInfo Season(string show, int? number, int eps, string name) => new()
+        {
+            Id = $"{show}/s{number}",
+            Number = number,
+            Name = name,
+            Episodes = Enumerable.Range(1, eps).Select(e => new EpisodeInfo { Id = $"{show}/s{number}e{e}", Season = number, Number = e }).ToList(),
+        };
+
+        public MovieInfo Movie(string name)
+        {
+            var m = new MovieInfo { Id = name, Name = name, ArrId = ++_arrId };
+            Snap.Movies.Add(m);
+            return m;
+        }
+
+        public void Play(string user, string item, bool played, long ticks, DateTime? at)
+        {
+            if (!Snap.UserData.TryGetValue(item, out var byUser))
+            {
+                Snap.UserData[item] = byUser = new();
+            }
+
+            byUser[user] = new PlayState(played, ticks, at);
+        }
+
+        public void Watch(string user, IEnumerable<EpisodeInfo> eps, double daysAgo)
+        {
+            foreach (var e in eps)
+            {
+                Play(user, e.Id, true, 0, At.AddDays(-daysAgo));
+            }
+        }
+
+        public void WatchAll(string user, ShowInfo show, double daysAgo) => Watch(user, show.Seasons.SelectMany(x => x.Episodes), daysAgo);
+
+        public void Partial(string user, EpisodeInfo ep, double daysAgo) => Play(user, ep.Id, false, 6_000_000_000, At.AddDays(-daysAgo));
+
+        public WatchReport Build(ClearrSettings s, bool direct = false) => Analyzer.Build(Snap, s, Kept.Contains, At, direct);
+    }
+
+    /// <summary>
+    /// Analyzer's decisions checked one rule at a time. The randomized worlds only check that nothing deleted breaks the
+    /// rules, so a rule that's broken towards keeping more, or a case they rarely build, goes unnoticed there.
+    /// </summary>
+    private static void AnalyzerRules(Action<bool, string> expect)
+    {
+        static bool Ready(ShowReport x) => x.Eligible && x.Seasons.All(y => y.Eligible);
+        static bool Blocked(ShowReport x) => !x.Eligible && x.ReasonMsg?.Code == "reason.blocked" && x.Seasons.All(y => !y.Eligible && y.ReasonMsg?.Code == "reason.blocked");
+        static UserProgress Of(ShowReport x, string uid) => x.Users.Single(u => u.UserId == uid);
+
+        // The report itself.
+        var meta = new Lib("Anna", "Bjorn");
+        meta.Snap.Warnings.Add("Radarr didn't answer");
+        foreach (var name in new[] { "beta", "Alpha", "gamma" })
+        {
+            meta.Movie(name);
+        }
+
+        var metaReport = meta.Build(new ClearrSettings { ExcludedUserIds = new() { "U2" }, AllowDirectDelete = true }, direct: true);
+        expect(metaReport.GeneratedAt == At && metaReport.TrackedUsers.SequenceEqual(new[] { "Anna" }) && metaReport.SonarrConnected && metaReport.RadarrConnected && metaReport.DirectDelete && metaReport.Warnings.SequenceEqual(new[] { "Radarr didn't answer" }), "Report: time, tracked users (ignored ones left out), connections, warnings and the Jellyfin fallback");
+        expect(metaReport.Movies.Select(m => m.Name).SequenceEqual(new[] { "Alpha", "beta", "gamma" }), "Report: movies in name order, ignoring case (the order a size-limited run works through them)");
+
+        // Which seasons count, and which one is the newest.
+        var sh = new Lib("Anna");
+        var shapes = new ShowInfo { Id = "Shapes", Name = "Shapes", Status = "Continuing", ArrId = 90 };
+        shapes.Seasons.AddRange(new[] { Lib.Season("Shapes", 2, 2, " "), Lib.Season("Shapes", null, 1, "Extras"), Lib.Season("Shapes", 0, 2, "Specials"), Lib.Season("Shapes", 1, 1, "Pilot Season"), Lib.Season("Shapes", 3, 0, "Season 3") });
+        sh.Snap.Shows.Add(shapes);
+        sh.Snap.Shows.Add(new ShowInfo { Id = "Empty", Name = "Empty", Status = "Ended", ArrId = 91, Seasons = { Lib.Season("Empty", 1, 0, "") } });
+        sh.WatchAll("u1", shapes, 30);
+        var shr = sh.Build(new ClearrSettings { GraceDays = 0 });
+        var sr = shr.Shows.Single();
+        expect(shr.Shows.Count == 1, "A show without episodes isn't listed");
+        expect(sr.Seasons.Select(x => x.Number).SequenceEqual(new int?[] { 1, 2, null }) && sr.EpisodeCount == 4, "Seasons: specials left out (the option is off), empty seasons skipped, in number order with unnumbered ones last");
+        expect(sr.Seasons.Select(x => x.Name).SequenceEqual(new[] { "Pilot Season", "Season 2", "Extras" }), "Seasons: Jellyfin's name, or \"Season N\" when it has none");
+        expect(sr.Seasons[0].Eligible && !sr.Seasons[1].Eligible, "Continuing show: the newest season with episodes is protected, even when an empty next season is already listed");
+        var sp = new Lib("Anna");
+        var onlySpecials = new ShowInfo { Id = "Specials Only", Name = "Specials Only", Status = "Continuing", ArrId = 92, Seasons = { Lib.Season("Specials Only", 0, 2, "Specials") } };
+        sp.Snap.Shows.Add(onlySpecials);
+        sp.WatchAll("u1", onlySpecials, 30);
+        expect(sp.Build(new ClearrSettings { GraceDays = 0, IncludeSpecials = true }).Shows.Single().Seasons.Single().Eligible, "Specials (when included) aren't \"the newest season\" of a continuing show");
+
+        // How it would be removed: Sonarr/Radarr for what they manage, Jellyfin (plugin fallback) for the rest, or not at all.
+        Lib Managed(bool connected)
+        {
+            var l = new Lib("Anna");
+            l.Snap.SonarrConnected = l.Snap.RadarrConnected = connected;
+            var shows = new[] { l.Show("Managed", "Ended", 1, 1), l.Show("Loose", "Ended", 1, 1) };
+            var movies = new[] { l.Movie("Managed Movie"), l.Movie("Loose Movie") };
+            shows[1].ArrId = null;
+            movies[1].ArrId = null;
+            if (!connected)
+            {
+                shows[0].ArrId = null; // nothing is matched to Sonarr/Radarr when they can't be reached
+                movies[0].ArrId = null;
+            }
+
+            foreach (var x in shows)
+            {
+                l.WatchAll("u1", x, 30);
+            }
+
+            foreach (var m in movies)
+            {
+                l.Play("u1", m.Id, true, 0, At.AddDays(-30));
+            }
+
+            return l;
+        }
+
+        var app = new ClearrSettings { GraceDays = 0 };
+        var plugin = new ClearrSettings { GraceDays = 0, AllowDirectDelete = true };
+        var v = Managed(true).Build(app);
+        expect(v.Shows.Single(x => x.Name == "Managed") is { Via: "Sonarr" } ms && Ready(ms) && v.Movies.Single(x => x.Name == "Managed Movie") is { Via: "Radarr", Eligible: true }, "Managed by Sonarr/Radarr: removed through them");
+        expect(v.Shows.Single(x => x.Name == "Loose") is { Via: null } ls && Blocked(ls) && v.Movies.Single(x => x.Name == "Loose Movie") is { Via: null, Eligible: false } lm && lm.ReasonMsg?.Code == "reason.blocked", "App: something Sonarr/Radarr don't manage can't be removed and says so");
+        v = Managed(true).Build(plugin, direct: true);
+        expect(v.Shows.Single(x => x.Name == "Managed").Via == "Sonarr" && v.Shows.Single(x => x.Name == "Loose") is { Via: "Jellyfin" } pl && Ready(pl) && v.Movies.Single(x => x.Name == "Managed Movie").Via == "Radarr" && v.Movies.Single(x => x.Name == "Loose Movie") is { Via: "Jellyfin", Eligible: true }, "Plugin fallback: Sonarr/Radarr for what they manage, Jellyfin for the rest");
+        v = Managed(false).Build(app);
+        expect(v.Shows.All(x => x.Via == null && Blocked(x)) && v.Movies.All(m => m.Via == null && !m.Eligible && m.ReasonMsg?.Code == "reason.blocked"), "Sonarr/Radarr not connected: the app can't remove anything, and says so per show, season and movie");
+        v = Managed(false).Build(plugin, direct: true);
+        expect(v.Shows.All(x => x.Via == "Jellyfin" && Ready(x)) && v.Movies.All(m => m is { Via: "Jellyfin", Eligible: true }), "Sonarr/Radarr not connected, plugin fallback: removed through Jellyfin");
+
+        // Keep labels: the UI lets Clearr's Keep button undo only its own tag ("Sonarr tag"), not another one.
+        var kl = new Lib("Anna");
+        kl.Show("Own Tag", "Ended", 1).ArrKeepTag = "Keep";
+        kl.Show("Other Tag", "Ended", 1).ArrKeepTag = "4k";
+        kl.Movie("Tagged Movie").ArrKeepTag = "keep";
+        kl.Snap.Shows[0].ProviderIds["tvdb"] = "81189";
+        var klr = kl.Build(new ClearrSettings { KeepTag = "keep, 4k" });
+        expect(klr.Shows.Single(x => x.Name == "Own Tag").KeptBy == "Sonarr tag" && klr.Shows.Single(x => x.Name == "Other Tag").KeptBy == "Sonarr tag 4k" && klr.Movies.Single().KeptBy == "Radarr tag", "Keep labels: the first Keep tag shows as Clearr's own (\"Sonarr tag\", \"Radarr tag\"); others are named");
+        expect(klr.Shows.Single(x => x.Name == "Own Tag").TvdbId == "81189" && klr.Shows.Single(x => x.Name == "Other Tag").TvdbId == null, "Report: a show's TVDB id when Jellyfin has one");
+
+        // Let go marks only what's in a kept root folder and has the exception.
+        var lg = new Lib("Anna");
+        lg.Show("Let Go", "Ended", 1).ArrRootFolder = "/kids/";
+        lg.Show("Still Kept", "Ended", 1).ArrRootFolder = "/kids";
+        lg.Show("Elsewhere", "Ended", 1).ArrRootFolder = "/tv";
+        var lgr = lg.Build(new ClearrSettings { ExcludedRootFolders = new() { "/kids" }, RootFolderExceptions = new() { "Let Go", "Elsewhere" } });
+        expect(lgr.Shows.Single(x => x.Name == "Let Go") is { Kept: false, LetGo: true } && lgr.Shows.Single(x => x.Name == "Still Kept") is { Kept: true, LetGo: false, KeptBy: "Root folder" } && lgr.Shows.Single(x => x.Name == "Elsewhere") is { Kept: false, LetGo: false }, "Let go (shows): only an exception from a kept root folder is shown as let go");
+
+        // Wait for the requester.
+        var wait = new ClearrSettings { GraceDays = 0, WaitForRequester = true, AbandonedUsersBlockCleanup = false, InactiveDays = 30 };
+        var rq = new Lib("Anna", "Bjorn");
+        var twoAsks = rq.Show("Two Requests", "Ended", 1, 1);
+        var askedOne = rq.Show("Asked For One", "Ended", 1, 1);
+        var askedAll = rq.Show("Asked For All", "Ended", 1, 1);
+        twoAsks.Requests.AddRange(new[] { new MediaRequest { UserId = "u2", Name = "Bjorn", Seasons = { 1 } }, new MediaRequest { UserId = "u2", Name = "Bjorn", Seasons = { 2 } } });
+        askedOne.Requests.Add(new MediaRequest { UserId = "u2", Name = "Bjorn", Seasons = { 1 } });
+        askedAll.Requests.Add(new MediaRequest { UserId = "u2", Name = "Bjorn" });
+        foreach (var x in new[] { twoAsks, askedOne, askedAll })
+        {
+            rq.WatchAll("u1", x, 30);
+        }
+
+        rq.Watch("u2", askedOne.Seasons[0].Episodes, 60); // Bjorn finished the season he asked for, long ago
+        rq.Watch("u2", askedAll.Seasons[0].Episodes, 60); // … but only half of the show he asked for
+        var rqr = rq.Build(wait);
+        expect(rqr.Shows.Single(x => x.Name == "Two Requests") is { Eligible: false } t2 && t2.ReasonMsg?.Code == "reason.blocked" && t2.RequestedBy.Single() is { Name: "Bjorn", Finished: false }, "Wait for the requester: separate requests for each season all have to be finished before the show goes");
+        expect(rqr.Shows.Single(x => x.Name == "Asked For One") is { Eligible: true } a1 && a1.RequestedBy.Single().Finished, "Wait for the requester: having finished the seasons they asked for is enough");
+        expect(rqr.Shows.Single(x => x.Name == "Asked For All") is { Eligible: false } aa && aa.ReasonMsg?.Code == "reason.blocked" && !aa.RequestedBy.Single().Finished && aa.Seasons[0].Eligible && !aa.Seasons[1].Eligible, "Wait for the requester: a whole-show request waits for every season, even when the requester stopped watching long ago");
+
+        var rm = new Lib("Anna", "Bjorn", "Cleo");
+        var others = rm.Movie("Asked By Others");
+        var sameName = rm.Movie("Same Name");
+        others.Requests.AddRange(new[] { new MediaRequest { UserId = "u2", Name = "Bjorn" }, new MediaRequest { Name = "Stranger" }, new MediaRequest { Name = "Guest" } });
+        sameName.Requests.AddRange(new[] { new MediaRequest { UserId = "u1", Name = "Sam" }, new MediaRequest { UserId = "u3", Name = "Sam" } });
+        rm.Play("u1", others.Id, true, 0, At.AddDays(-30));
+        rm.Play("u1", sameName.Id, true, 0, At.AddDays(-30));
+        var rmr = rm.Build(new ClearrSettings { GraceDays = 0, WaitForRequester = true, ExcludedUserIds = new() { "u2" } });
+        var ob = rmr.Movies.Single(x => x.Name == "Asked By Others");
+        expect(ob.Eligible && ob.RequestedBy.Count == 3 && ob.RequestedBy.Where(x => x.UserId == null).Select(x => x.Name).SequenceEqual(new[] { "Stranger", "Guest" }), "Wait for the requester: ignored and unmatched requesters don't hold anything back, and each unmatched one is listed");
+        expect(rmr.Movies.Single(x => x.Name == "Same Name") is { Eligible: false } sn && sn.RequestedBy.Count == 2, "Wait for the requester: two people with the same name in Seerr are still two requesters");
+
+        // Daily shows: a kept season's episodes stay.
+        var dl = new Lib("Anna");
+        var news = dl.Show("News", "Continuing", 2, 2);
+        news.ArrTags.Add("Daily");
+        dl.WatchAll("u1", news, 30);
+        dl.Kept.Add(news.Seasons[0].Id);
+        expect(dl.Build(new ClearrSettings { GraceDays = 0, DailyTag = "daily" }).Shows.Single().ReadyEpisodes.Select(e => (e.Season, e.Number)).SequenceEqual(new[] { (2, 1), (2, 2) }), "Daily show: episodes of a kept season are never ready to go");
+
+        // Who started, who's still watching, who dropped off.
+        var p = new Lib("Anna", "Bjorn", "Cleo", "Dana");
+        var untouched = p.Show("Untouched", "Ended", 2);
+        var staleDate = p.Show("Stale Date", "Ended", 3);
+        var going = p.Show("Still Going", "Ended", 3);
+        var edge = p.Show("Edge", "Ended", 3);
+        foreach (var x in new[] { untouched, staleDate, going, edge })
+        {
+            p.WatchAll("u1", x, 30);
+        }
+
+        foreach (var e in untouched.Seasons[0].Episodes)
+        {
+            p.Play("u2", e.Id, false, 0, null); // Jellyfin keeps a record for items nobody played
+        }
+
+        p.Watch("u2", staleDate.Seasons[0].Episodes.Take(1), 60);
+        p.Play("u2", staleDate.Seasons[0].Episodes[1].Id, false, 0, At.AddDays(-1)); // marked unplayed yesterday
+        p.Watch("u2", going.Seasons[0].Episodes.Take(1), 60);
+        p.Watch("u2", going.Seasons[0].Episodes.Skip(1).Take(1), 1);
+        p.Watch("u2", edge.Seasons[0].Episodes.Take(1), 30); // exactly InactiveDays ago
+        p.Watch("u3", edge.Seasons[0].Episodes.Take(1), 29.5);
+        var pr = p.Build(new ClearrSettings { GraceDays = 0, InactiveDays = 30, AbandonedUsersBlockCleanup = false });
+        var unt = pr.Shows.Single(x => x.Name == "Untouched");
+        expect(Ready(unt) && Of(unt, "u2").Status == WatchStatus.NotStarted, "A play record with no progress doesn't count as starting");
+        var sd = Of(pr.Shows.Single(x => x.Name == "Stale Date"), "u2");
+        expect(sd.LastActivity == At.AddDays(-60) && sd.LastEpisode == "S01E01" && sd.Flags.SequenceEqual(new[] { WatchFlag.Sampled }), "A last-played date on an episode that isn't watched or in progress isn't activity");
+        var gr = pr.Shows.Single(x => x.Name == "Still Going");
+        expect(Of(gr, "u2") is { Status: WatchStatus.InProgress, LastEpisode: "S01E02" } g2 && g2.LastActivity == At.AddDays(-1) && g2.Flags.Count == 0 && !gr.Eligible && gr.ReasonMsg?.Code == "reason.waiting", "The latest activity counts: someone who watched yesterday hasn't dropped off, and is waited for");
+        var ed = pr.Shows.Single(x => x.Name == "Edge");
+        expect(Of(ed, "u2").IsAbandoned && !Of(ed, "u3").IsAbandoned, "Dropped off: exactly InactiveDays without watching counts; a little less doesn't");
+        var zero = new Lib("Anna");
+        var z = zero.Show("Zero", "Ended", 3);
+        zero.Watch("u1", z.Seasons[0].Episodes.Take(1), 0.5);
+        expect(Of(zero.Build(new ClearrSettings { InactiveDays = 0 }).Shows.Single(), "u1").Flags.Count == 0, "Dropped off: InactiveDays 0 is treated as 1 day");
+
+        var ab = new Lib("Anna", "Bjorn");
+        var dropped = ab.Show("Dropped", "Ended", 3);
+        ab.WatchAll("u1", dropped, 30);
+        ab.Watch("u2", dropped.Seasons[0].Episodes.Take(1), 60);
+        expect(Ready(ab.Build(new ClearrSettings { GraceDays = 0, AbandonedUsersBlockCleanup = false }).Shows.Single()), "Dropped-off viewers don't hold anything back when that option is off");
+        expect(ab.Build(new ClearrSettings { GraceDays = 0, AbandonedUsersBlockCleanup = true }).Shows.Single() is { Eligible: false } dr && dr.ReasonMsg?.Code == "reason.waiting", "Dropped-off viewers hold it back when that option is on");
+
+        // Flags shown on a viewer who dropped off.
+        var fl = new Lib("Anna", "Bjorn", "Cleo", "Dana");
+        var six = fl.Show("Six", "Ended", 6);
+        var eps = six.Seasons[0].Episodes;
+        fl.Watch("u1", eps.Take(3), 60);
+        fl.Watch("u2", eps.Take(4), 60);
+        var three = fl.Show("Three", "Ended", 3);
+        var e3 = three.Seasons[0].Episodes;
+        fl.Watch("u1", e3.Take(1), 60);
+        fl.Partial("u1", e3[1], 59);
+        fl.Partial("u2", e3[0], 60);
+        fl.Watch("u2", e3.Skip(1).Take(1), 59);
+        fl.Play("u3", e3[0].Id, true, 0, null);
+        fl.Play("u3", e3[1].Id, true, 0, null);
+        var flr = fl.Build(new ClearrSettings { SampledMaxEpisodes = 3, InactiveDays = 30 });
+        var sixR = flr.Shows.Single(x => x.Name == "Six");
+        var threeR = flr.Shows.Single(x => x.Name == "Three");
+        expect(Of(sixR, "u1").Flags.SequenceEqual(new[] { WatchFlag.Sampled }) && Of(sixR, "u2").Flags.SequenceEqual(new[] { WatchFlag.Stalled }), "Flags: up to SampledMaxEpisodes watched is Sampled, more is Stalled");
+        expect(Of(threeR, "u1") is { Watched: 1, Partial: 1 } m1 && m1.Flags.SequenceEqual(new[] { WatchFlag.Sampled, WatchFlag.MidEpisode }) && Of(threeR, "u2").Flags.SequenceEqual(new[] { WatchFlag.Sampled }), "Flags: Mid-episode only when the last thing watched was left partway");
+        expect(Of(threeR, "u3") is { Watched: 2, LastEpisode: null, LastActivity: null } m3 && m3.Flags.SequenceEqual(new[] { WatchFlag.Sampled }), "Played without dates: counts as watched, no last episode, not mid-episode");
+
+        // Grace period ends exactly GraceDays after the last finish.
+        var gl = new Lib("Anna");
+        var done = gl.Show("Done", "Ended", 1);
+        var almost = gl.Show("Almost", "Ended", 1);
+        gl.WatchAll("u1", done, 7);
+        gl.WatchAll("u1", almost, 6.5);
+        var glr = gl.Build(new ClearrSettings { GraceDays = 7 });
+        expect(glr.Shows.Single(x => x.Name == "Done").Eligible && glr.Shows.Single(x => x.Name == "Almost") is { Eligible: false } al && al.ReasonMsg?.Code == "reason.grace", "Grace period: over exactly GraceDays after the last finish, not before");
+    }
+
+    private static void SettingsChecks(Action<bool, string> expect)
+    {
+        expect(CleanupScopes.Parse("shows") == CleanupScope.Shows && CleanupScopes.Parse(" Movies ") == CleanupScope.Movies && new[] { null, "", "all", "both" }.All(x => CleanupScopes.Parse(x) == CleanupScope.All), "Cleanup scope: \"shows\" or \"movies\" limits a run to that kind; anything else covers both");
+        expect(new ConnectionSettings { Url = "http://sonarr:8989", ApiKey = "k" }.IsConfigured && !new ConnectionSettings { Url = "http://sonarr:8989" }.IsConfigured && !new ConnectionSettings { ApiKey = "k" }.IsConfigured && !new ConnectionSettings { Url = " ", ApiKey = "k" }.IsConfigured, "A connection is set up only with both a URL and an API key");
+        var none = new[] { new NotificationSettings(), new NotificationSettings { NtfyUrl = " ", DiscordWebhookUrl = "\t", WebhookUrl = " " }, new NotificationSettings { NtfyUrl = null!, DiscordWebhookUrl = null!, WebhookUrl = null! }, new NotificationSettings { NtfyToken = "t", Language = "sv" } };
+        var one = new[] { new NotificationSettings { NtfyUrl = "https://ntfy.sh/x" }, new NotificationSettings { DiscordWebhookUrl = "https://discord.example/x" }, new NotificationSettings { WebhookUrl = "https://hook.example/x" } };
+        expect(none.All(n => !n.AnyTarget) && one.All(n => n.AnyTarget), "Notifications: sent when any one of ntfy, Discord or the webhook is set (blank doesn't count)");
+        expect(new ClearrSettings { KeepTag = null! }.KeepTags().Count == 0 && new ClearrSettings { KeepTag = " , " }.PrimaryKeepTag() == "" && new ClearrSettings { KeepTag = " Keep , 4k" }.PrimaryKeepTag() == "Keep", "Keep tags: none set means no Keep tag at all (and the Keep button adds none)");
+
+        // Defaults: what a new install and "Reset to defaults" start from.
+        var d = new ClearrSettings();
+        var n = d.Notifications;
+        var h = d.Https;
+        expect(d.ShowsMode == CleanupMode.DryRun && d.MoviesMode == CleanupMode.DryRun && d.DeleteSeasons && d.DeleteShows && d.RequireEndedForShowDelete && d.ProtectLatestSeasonOfContinuing && !d.IncludeSpecials
+            && d.GraceDays == 7 && d.MaxDeleteGbPerRun == 50 && d.FreeSpaceTargetGb == 0 && d.KeepTag == "keep" && d.KeepFavorites && d.InactiveDays == 30 && d.SampledMaxEpisodes == 3 && d.AbandonedUsersBlockCleanup
+            && !d.AllowDirectDelete && !d.WaitForRequester && d.DailyTag == "" && d.ExcludedUserIds.Count == 0 && d.ExcludedRootFolders.Count == 0 && d.RootFolderExceptions.Count == 0,
+            "Defaults: a new install only previews, and every safeguard is on");
+        expect(new[] { d.Jellyfin, d.Sonarr, d.Radarr, d.Seerr }.All(c => c.Url == "" && c.ApiKey == "" && !c.IsConfigured) && d.PasswordHash == "" && d.Language == "" && d.ShowsScheduleTime == "04:00" && d.MoviesScheduleTime == "04:30"
+            && d.RefreshJellyfinAfterCleanup && !d.LeavingSoonCollection && d.LeavingSoonName == "Leaving soon" && d.ConfirmLetGo && !d.DebugLogging && d.SchemaVersion == ClearrSettings.CurrentSchema
+            && n.NtfyUrl == "" && n.NtfyToken == "" && n.DiscordWebhookUrl == "" && n.WebhookUrl == "" && n.Language == "" && !n.IncludeDryRuns && !h.Enabled && h.Port == 8586 && h.CertificatePath == "" && h.KeyPath == "" && h.CertificatePassword == "",
+            "Defaults: nothing connected, no password, schedule 04:00/04:30, no notifications, HTTPS off");
     }
 
     // ------------------------------------------------------------------ randomized
