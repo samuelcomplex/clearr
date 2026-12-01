@@ -32,6 +32,8 @@ public class Scheduler : BackgroundService
         {
             _lastRun[kind] = DateTime.Now.TimeOfDay >= ParseTime(TimeFor(s, kind)) ? today : today.AddDays(-1);
         }
+
+        LogNextRuns(s);
     }
 
     public DateTime? LastRunAt { get; private set; }
@@ -98,12 +100,13 @@ public class Scheduler : BackgroundService
 
         _lastRun[kind] = DateOnly.FromDateTime(now);
         var mode = s.ModeFor(kind);
+        var name = kind == CleanupScope.Movies ? "Movies" : "Shows";
         if (ClearrEngine.ScheduledDryRun(mode) is not bool dry || !s.Jellyfin.IsConfigured)
         {
+            _log.LogDebug("Scheduled {Kind} cleanup skipped: {Why}", name, s.Jellyfin.IsConfigured ? $"mode is {mode}" : "Jellyfin isn't set up");
             return;
         }
 
-        var name = kind == CleanupScope.Movies ? "Movies" : "Shows";
         try
         {
             _log.LogInformation("Scheduled {Kind} cleanup ({Mode})", name, mode);
@@ -124,6 +127,22 @@ public class Scheduler : BackgroundService
             LastRunAt = DateTime.UtcNow;
             LastRunSummary = new Msg($"run.{name.ToLowerInvariant()}Failed", new() { ["error"] = ex.Message });
             _log.LogError(ex, "Scheduled {Kind} cleanup failed", name);
+        }
+
+        LogNextRuns(_settings.Get());
+    }
+
+    private void LogNextRuns(ClearrSettings s)
+    {
+        if (!_log.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        foreach (var kind in Kinds)
+        {
+            var next = NextRun(s, kind);
+            _log.LogDebug("Next {Kind} cleanup: {When}", kind == CleanupScope.Movies ? "movies" : "shows", next is DateTime n ? $"{n:yyyy-MM-dd HH:mm} ({s.ModeFor(kind)})" : "none (mode is Off)");
         }
     }
 

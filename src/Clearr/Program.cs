@@ -74,7 +74,7 @@ builder.Services.AddSingleton<ProblemStore>();
 builder.Services.AddSingleton(sp => new BackupStore(sp.GetRequiredService<ConfigPaths>(), sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<KeepStore>(), typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"));
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<LoginThrottle>();
-builder.Services.AddSingleton<ILibrarySource>(sp => new JellyfinApiSource(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<SettingsStore>().Get));
+builder.Services.AddSingleton<ILibrarySource>(sp => new JellyfinApiSource(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<SettingsStore>().Get, sp.GetRequiredService<ILoggerFactory>().CreateLogger("Clearr")));
 builder.Services.AddSingleton(sp => new ClearrEngine(
     sp.GetRequiredService<IHttpClientFactory>(),
     sp.GetRequiredService<SettingsStore>().Get,

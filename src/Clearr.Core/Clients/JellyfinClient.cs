@@ -16,10 +16,10 @@ public class JellyfinClient
     private static readonly string[] StateFilters = { "IsPlayed", "IsResumable" };
     private readonly HttpApi _api;
 
-    public JellyfinClient(HttpClient http, ConnectionSettings c)
+    public JellyfinClient(HttpClient http, ConnectionSettings c, Microsoft.Extensions.Logging.ILogger? log = null)
     {
         var key = c.ApiKey.Trim();
-        _api = new HttpApi(http, "Jellyfin", c.Url, r => r.Headers.TryAddWithoutValidation("Authorization", $"MediaBrowser Token=\"{key}\""));
+        _api = new HttpApi(http, "Jellyfin", c.Url, r => r.Headers.TryAddWithoutValidation("Authorization", $"MediaBrowser Token=\"{key}\""), log);
     }
 
     public async Task<string> TestAsync(CancellationToken ct)

@@ -20,3 +20,22 @@ internal class SimpleFactory : IHttpClientFactory
 {
     public HttpClient CreateClient(string name) => new(new HttpClientHandler { UseProxy = false });
 }
+
+/// <summary>Collects log lines (with their level) so tests can check what gets logged.</summary>
+internal sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger
+{
+    public List<string> Lines { get; } = new();
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        lock (Lines)
+        {
+            Lines.Add(logLevel + "|" + formatter(state, exception));
+        }
+    }
+}

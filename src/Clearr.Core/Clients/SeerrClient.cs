@@ -8,10 +8,10 @@ public class SeerrClient
 {
     private readonly HttpApi _api;
 
-    public SeerrClient(HttpClient http, ConnectionSettings c)
+    public SeerrClient(HttpClient http, ConnectionSettings c, Microsoft.Extensions.Logging.ILogger? log = null)
     {
         var key = c.ApiKey.Trim();
-        _api = new HttpApi(http, "Seerr", c.Url, r => r.Headers.TryAddWithoutValidation("X-Api-Key", key));
+        _api = new HttpApi(http, "Seerr", c.Url, r => r.Headers.TryAddWithoutValidation("X-Api-Key", key), log);
     }
 
     public async Task<string> TestAsync(CancellationToken ct)

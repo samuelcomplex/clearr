@@ -1,21 +1,26 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 
 namespace Clearr.Clients;
 
 /// <summary>Small JSON-over-HTTP helper shared by the Jellyfin, Sonarr and Radarr clients.</summary>
-public class HttpApi
+public partial class HttpApi
 {
     private readonly HttpClient _http;
     private readonly string _baseUrl;
     private readonly Action<HttpRequestMessage> _auth;
     private readonly string _name;
+    private readonly ILogger? _log;
 
-    public HttpApi(HttpClient http, string name, string url, Action<HttpRequestMessage> auth)
+    public HttpApi(HttpClient http, string name, string url, Action<HttpRequestMessage> auth, ILogger? log = null)
     {
         _http = http;
         _name = name;
+        _log = log;
         _baseUrl = NormalizeUrl(url, name);
         _auth = auth;
     }
@@ -59,6 +64,7 @@ public class HttpApi
             req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         }
 
+        var watch = Stopwatch.StartNew();
         HttpResponseMessage resp;
         try
         {
@@ -66,16 +72,19 @@ public class HttpApi
         }
         catch (HttpRequestException ex)
         {
+            Debug("failed: " + ex.Message);
             throw new ApiException($"{_name}: can't connect ({ex.Message})");
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
+            Debug("timed out");
             throw new ApiException($"{_name}: timed out");
         }
 
         using (resp)
         {
             var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            Debug($"{(int)resp.StatusCode}, {text.Length:N0} bytes");
             if (resp.StatusCode == HttpStatusCode.Unauthorized)
             {
                 throw new ApiException($"{_name} rejected the API key (401)", 401);
@@ -84,12 +93,26 @@ public class HttpApi
             if (!resp.IsSuccessStatusCode)
             {
                 var snippet = text.Length > 300 ? text[..300] : text;
-                throw new ApiException($"{_name}: HTTP {(int)resp.StatusCode} on {method} {path}: {snippet}", (int)resp.StatusCode);
+                throw new ApiException($"{_name}: HTTP {(int)resp.StatusCode} on {method} {Redact(path)}: {snippet}", (int)resp.StatusCode);
             }
 
             return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text);
         }
+
+        void Debug(string outcome)
+        {
+            if (_log?.IsEnabled(LogLevel.Debug) == true)
+            {
+                _log.LogDebug("{Server} {Method} {Path} → {Outcome} in {Ms} ms", _name, method.Method, Redact(path), outcome, watch.ElapsedMilliseconds);
+            }
+        }
     }
+
+    /// <summary>Hides credentials that may sit in a query string (api_key=…, apikey=…, token=…) before a path is logged or shown.</summary>
+    public static string Redact(string path) => SecretParam().Replace(path, "$1=***");
+
+    [GeneratedRegex(@"(?i)\b(api_?key|token|access_token|password)=([^&#]*)")]
+    private static partial Regex SecretParam();
 }
 
 public class ApiException : Exception

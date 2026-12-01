@@ -10,11 +10,11 @@ public record EpisodeFile(int Id, int SeasonNumber, long Size, string? Path);
 /// <summary>Shared Sonarr/Radarr bits: status, tags.</summary>
 public abstract class ArrClientBase
 {
-    protected ArrClientBase(HttpClient http, string name, ConnectionSettings c)
+    protected ArrClientBase(HttpClient http, string name, ConnectionSettings c, Microsoft.Extensions.Logging.ILogger? log = null)
     {
         var key = c.ApiKey.Trim();
         Name = name;
-        Api = new HttpApi(http, name, c.Url, r => r.Headers.TryAddWithoutValidation("X-Api-Key", key));
+        Api = new HttpApi(http, name, c.Url, r => r.Headers.TryAddWithoutValidation("X-Api-Key", key), log);
     }
 
     public string Name { get; }
@@ -101,8 +101,8 @@ public abstract class ArrClientBase
 
 public class SonarrClient : ArrClientBase
 {
-    public SonarrClient(HttpClient http, ConnectionSettings c)
-        : base(http, "Sonarr", c)
+    public SonarrClient(HttpClient http, ConnectionSettings c, Microsoft.Extensions.Logging.ILogger? log = null)
+        : base(http, "Sonarr", c, log)
     {
     }
 
@@ -173,8 +173,8 @@ public record RadarrMovie(ArrItem Item, int? FileId, long Size);
 
 public class RadarrClient : ArrClientBase
 {
-    public RadarrClient(HttpClient http, ConnectionSettings c)
-        : base(http, "Radarr", c)
+    public RadarrClient(HttpClient http, ConnectionSettings c, Microsoft.Extensions.Logging.ILogger? log = null)
+        : base(http, "Radarr", c, log)
     {
     }
 

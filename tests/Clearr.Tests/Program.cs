@@ -481,6 +481,20 @@ Expect(Clearr.Api.Security.Check(From("192.168.1.20", "/api/report"), lanAuth) =
 Expect(Clearr.Api.Security.Check(From("203.0.113.9", "/api/report"), lanAuth) is { Status: 401 } && Clearr.Api.Security.Check(From("::ffff:8.8.8.8", "/api/settings"), lanAuth) is { Status: 401 }, "No password: internet addresses refused");
 Expect(Clearr.Api.Security.Check(From("203.0.113.9", "/api/status"), lanAuth) == null, "No password: status stays reachable so the page can explain");
 
+// Debug logging: every call to the servers and every decision is logged, and no API key ever is.
+{
+    var cap = new CapturingLogger();
+    using var logged = new ClearrEngine(factory, settings.Get, new JellyfinApiSource(factory, settings.Get, cap), keep, new HistoryStore(new ConfigPaths(Path.Combine(tmp, "debuglog"))), cap);
+    await logged.CleanupAsync(dryRun: true, record: false, default);
+    var debug = cap.Lines.Where(l => l.StartsWith("Debug|", StringComparison.Ordinal)).ToList();
+    Expect(debug.Any(l => l.Contains("Jellyfin GET ") && l.Contains("→ 200")) && debug.Any(l => l.Contains("Sonarr GET ")) && debug.Any(l => l.Contains("Radarr GET ")),
+        "Debug log: calls to Jellyfin, Sonarr and Radarr are logged with their answer");
+    Expect(debug.Any(l => l.StartsWith("Debug|Show ", StringComparison.Ordinal)) && debug.Any(l => l.StartsWith("Debug|Movie ", StringComparison.Ordinal)) && debug.Any(l => l.Contains(": kept by ")) && debug.Any(l => l.Contains(": ready, remove via ")),
+        "Debug log: every show and movie decision is logged with its reason");
+    Expect(!cap.Lines.Any(l => l.Contains("jf-key") || l.Contains("sonarr-key") || l.Contains("radarr-key")), "Debug log: API keys never appear in the log");
+    Expect(Clearr.Clients.HttpApi.Redact("Items?api_key=secret&UserId=1&ApiKey=x&token=y") == "Items?api_key=***&UserId=1&ApiKey=***&token=***", "Debug log: keys in a query string are hidden");
+}
+
 fails += await SafetyTests.RunAsync();
 fails += await StorageTests.RunAsync();
 fails += await PerfTests.RunAsync();

@@ -101,7 +101,7 @@ public sealed class ClearrEngine : IDisposable
         {
             try
             {
-                sonarr = await new SonarrClient(Http(), s.Sonarr).IndexAsync(ct);
+                sonarr = await new SonarrClient(Http(), s.Sonarr, _log).IndexAsync(ct);
                 lib.SonarrConnected = true;
                 foreach (var show in lib.Shows)
                 {
@@ -122,7 +122,7 @@ public sealed class ClearrEngine : IDisposable
         {
             try
             {
-                radarr = await new RadarrClient(Http(), s.Radarr).IndexAsync(ct);
+                radarr = await new RadarrClient(Http(), s.Radarr, _log).IndexAsync(ct);
                 lib.RadarrConnected = true;
                 foreach (var movie in lib.Movies)
                 {
@@ -143,7 +143,7 @@ public sealed class ClearrEngine : IDisposable
         {
             try
             {
-                AttachRequests(lib, await new SeerrClient(Http(), s.Seerr).RequestsAsync(ct));
+                AttachRequests(lib, await new SeerrClient(Http(), s.Seerr, _log).RequestsAsync(ct));
             }
             catch (Exception ex) when (ex is ApiException or ArgumentException)
             {
@@ -230,13 +230,13 @@ public sealed class ClearrEngine : IDisposable
             var built = _last is { } last && DateTime.UtcNow - last.At < TimeSpan.FromMinutes(10) ? last.Built : await BuildAsync(ct);
             if (kind == "show" && built.Report.Shows.FirstOrDefault(x => x.ShowId == id) is { ArrId: int sid } && s.Sonarr.IsConfigured)
             {
-                await new SonarrClient(Http(), s.Sonarr).SetTagAsync(sid, tag, keep, ct);
+                await new SonarrClient(Http(), s.Sonarr, _log).SetTagAsync(sid, tag, keep, ct);
                 return keep ? "Kept (also tagged in Sonarr)" : "Removed keep (and the Sonarr tag)";
             }
 
             if (kind == "movie" && built.Report.Movies.FirstOrDefault(x => x.MovieId == id) is { ArrId: int mid } && s.Radarr.IsConfigured)
             {
-                await new RadarrClient(Http(), s.Radarr).SetTagAsync(mid, tag, keep, ct);
+                await new RadarrClient(Http(), s.Radarr, _log).SetTagAsync(mid, tag, keep, ct);
                 return keep ? "Kept (also tagged in Radarr)" : "Removed keep (and the Radarr tag)";
             }
         }
@@ -374,6 +374,7 @@ public sealed class ClearrEngine : IDisposable
                 ids = AsShows(ids.Where(_leavingSeasonShows.ContainsKey).ToList());
             }
 
+            _log.LogDebug("Leaving soon collection \"{Name}\": should hold {Count} items ({Seasons} seasons)", collection, ids.Count, ids.Count(_leavingSeasonShows.ContainsKey));
             var (added, removed, notAdded) = await target.SyncCollectionAsync(collection, ids, ct);
 
             // Jellyfin fills collections in the background. If shows or movies we just added aren't there yet,
@@ -451,8 +452,8 @@ public sealed class ClearrEngine : IDisposable
             }
         }
 
-        var sonarr = s.Sonarr.IsConfigured ? Get(() => new SonarrClient(_http.CreateClient("clearr"), s.Sonarr).TagsAsync(ct)) : Task.FromResult(new List<string>());
-        var radarr = s.Radarr.IsConfigured ? Get(() => new RadarrClient(_http.CreateClient("clearr"), s.Radarr).TagsAsync(ct)) : Task.FromResult(new List<string>());
+        var sonarr = s.Sonarr.IsConfigured ? Get(() => new SonarrClient(_http.CreateClient("clearr"), s.Sonarr, _log).TagsAsync(ct)) : Task.FromResult(new List<string>());
+        var radarr = s.Radarr.IsConfigured ? Get(() => new RadarrClient(_http.CreateClient("clearr"), s.Radarr, _log).TagsAsync(ct)) : Task.FromResult(new List<string>());
         return (await sonarr, await radarr);
     }
 
@@ -473,8 +474,8 @@ public sealed class ClearrEngine : IDisposable
             }
         }
 
-        var sonarr = s.Sonarr.IsConfigured ? Get(() => new SonarrClient(_http.CreateClient("clearr"), s.Sonarr).RootFoldersAsync(ct)) : Task.FromResult(new List<string>());
-        var radarr = s.Radarr.IsConfigured ? Get(() => new RadarrClient(_http.CreateClient("clearr"), s.Radarr).RootFoldersAsync(ct)) : Task.FromResult(new List<string>());
+        var sonarr = s.Sonarr.IsConfigured ? Get(() => new SonarrClient(_http.CreateClient("clearr"), s.Sonarr, _log).RootFoldersAsync(ct)) : Task.FromResult(new List<string>());
+        var radarr = s.Radarr.IsConfigured ? Get(() => new RadarrClient(_http.CreateClient("clearr"), s.Radarr, _log).RootFoldersAsync(ct)) : Task.FromResult(new List<string>());
         return (await sonarr, await radarr);
     }
 
@@ -501,6 +502,39 @@ public sealed class ClearrEngine : IDisposable
     public Task<List<(string Target, string? Error)>> TestNotificationsAsync(NotificationSettings n, CancellationToken ct) =>
         Notifier.SendAsync(_http.CreateClient("clearr"), n, Notifier.Test(n.Language is { Length: > 0 } l ? l : NotifyLanguage()), _log, ct);
 
+    /// <summary>Debug log: what this run decided for every show, season and movie in scope, and why.</summary>
+    private void LogDecisions(WatchReport report, bool shows, bool movies, bool dryRun)
+    {
+        if (!_log.IsEnabled(LogLevel.Debug))
+        {
+            return;
+        }
+
+        _log.LogDebug("Deciding ({Run}): {Shows} shows, {Movies} movies", dryRun ? "preview" : "cleanup", shows ? report.Shows.Count : 0, movies ? report.Movies.Count : 0);
+        static string Verdict(bool kept, string? keptBy, bool eligible, string? via) =>
+            kept ? "kept by " + (keptBy ?? "Keep") : !eligible ? "stays" : via == null ? "ready, but nothing can remove it" : "ready, remove via " + via;
+
+        if (shows)
+        {
+            foreach (var sh in report.Shows)
+            {
+                _log.LogDebug("Show {Name}: {Verdict} ({Reason})", sh.Name, Verdict(sh.Kept, sh.KeptBy, sh.Eligible, sh.Via), sh.Reason);
+                foreach (var se in sh.Seasons)
+                {
+                    _log.LogDebug("  {Show} {Season}: {Verdict} ({Reason})", sh.Name, se.Name, Verdict(se.Kept, se.KeptBy, se.Eligible, sh.Via), se.Reason);
+                }
+            }
+        }
+
+        if (movies)
+        {
+            foreach (var m in report.Movies)
+            {
+                _log.LogDebug("Movie {Name}{Year}: {Verdict} ({Reason})", m.Name, m.Year.HasValue ? $" ({m.Year})" : "", Verdict(m.Kept, m.KeptBy, m.Eligible, m.Via), m.Reason);
+            }
+        }
+    }
+
     private async Task<CleanupResult> RunCleanupAsync(bool dryRun, bool record, CleanupScope scope, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
@@ -521,6 +555,7 @@ public sealed class ClearrEngine : IDisposable
             }
 
             var (lib, report, _, radarrIndex) = await BuildAsync(ct);
+            LogDecisions(report, InScope(CleanupScope.Shows), InScope(CleanupScope.Movies), dryRun);
             if (record)
             {
                 foreach (var warning in lib.Warnings)
@@ -581,8 +616,8 @@ public sealed class ClearrEngine : IDisposable
                 }
             }
 
-            var sonarr = s.Sonarr.IsConfigured ? new SonarrClient(Http(), s.Sonarr) : null;
-            var radarr = s.Radarr.IsConfigured ? new RadarrClient(Http(), s.Radarr) : null;
+            var sonarr = s.Sonarr.IsConfigured ? new SonarrClient(Http(), s.Sonarr, _log) : null;
+            var radarr = s.Radarr.IsConfigured ? new RadarrClient(Http(), s.Radarr, _log) : null;
             var cap = s.MaxDeleteGbPerRun > 0 ? s.MaxDeleteGbPerRun * 1024L * 1024L * 1024L : long.MaxValue;
 
             // Free-space target: only clean up drives that need it, oldest-finished first.
@@ -645,7 +680,7 @@ public sealed class ClearrEngine : IDisposable
                 }
             }
 
-            var seerr = s.Seerr.IsConfigured && !dryRun ? new SeerrClient(Http(), s.Seerr) : null;
+            var seerr = s.Seerr.IsConfigured && !dryRun ? new SeerrClient(Http(), s.Seerr, _log) : null;
             long planned = 0;
             var deletedAny = false;
             var stopped = new Dictionary<CleanupScope, Msg>();
@@ -968,11 +1003,13 @@ public class JellyfinApiSource : ILibrarySource, ICollectionTarget
 {
     private readonly IHttpClientFactory _http;
     private readonly Func<ClearrSettings> _settings;
+    private readonly ILogger? _log;
 
-    public JellyfinApiSource(IHttpClientFactory http, Func<ClearrSettings> settings)
+    public JellyfinApiSource(IHttpClientFactory http, Func<ClearrSettings> settings, ILogger? log = null)
     {
         _http = http;
         _settings = settings;
+        _log = log;
     }
 
     private JellyfinClient Client()
@@ -985,7 +1022,7 @@ public class JellyfinApiSource : ILibrarySource, ICollectionTarget
 
         var c = _http.CreateClient("clearr");
         c.Timeout = TimeSpan.FromSeconds(100);
-        return new JellyfinClient(c, s.Jellyfin);
+        return new JellyfinClient(c, s.Jellyfin, _log);
     }
 
     public Task<LibrarySnapshot> LoadAsync(CancellationToken ct) => Client().LoadAsync(ct);

@@ -32,7 +32,7 @@ The first public release.
 ### Running
 - Docker image for amd64 and arm64 on Alpine, running as `PUID`/`PGID` (or Docker's `user:`), with a health check.
 - HTTPS on port 8586 with your own certificate or a self-signed one.
-- Log files in `/config/logs` with rotation, a Logs page and a Debug logging option.
+- Log files in `/config/logs` with rotation, a Logs page and a Debug logging option that records every call to Jellyfin, Sonarr, Radarr and Seerr (answer and time taken, never API keys), what each run decided for every show, season and movie and why, and when the next runs are due.
 - Settings carry a format version and are upgraded automatically, with a backup; a damaged settings file no longer stops Clearr from starting.
 - Much faster on large libraries: Jellyfin and Sonarr requests run side by side.
 - Backup and restore of settings and the Keep list as one file.
