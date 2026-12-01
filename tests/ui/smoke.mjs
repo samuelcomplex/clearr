@@ -26,6 +26,8 @@ const answers = {
   settings: { settings: { showsMode: "DryRun", moviesMode: "Delete", language: "", sonarr: { url: "", apiKey: "" }, radarr: { url: "", apiKey: "" }, jellyfin: { url: "", apiKey: "" }, https: { enabled: false, port: 8586 }, excludedUserIds: ["x3", "gone"], excludedRootFolders: ["/KIDS"], notifications: { ntfyUrl: "" }, debugLogging: true }, hasPassword: false, apiKey: "k" },
   users: [{ id: "u1", name: "Anna" }, ...Array.from({ length: 24 }, (_, i) => ({ id: "x" + i, name: "Guest " + String(i).padStart(2, "0") }))],
   letgo: { ok: true },
+  backups: [{ name: "clearr_backup_scheduled_2026-11-30_04-00-00.json", kind: "scheduled", created: "2026-11-30T04:00:00Z", size: 2048 }],
+  "settings/defaults": { graceDays: 7, inactiveDays: 30, sampledMaxEpisodes: 3, abandonedUsersBlockCleanup: true, keepTag: "keep", keepFavorites: true, leavingSoonCollection: false, leavingSoonName: "Leaving soon", confirmLetGo: true, excludedUserIds: [] },
   tags: { sonarr: ["keep", "4K", "daily"], radarr: ["4k", "kids"] },
   rootfolders: { sonarr: ["/tv/", "/kids/"], radarr: ["/movies"] },
   "logs?lines=1000": { files: [{ name: "clearr.txt", size: 2048 }], lines: ["2026-11-26 10:00:00.000|Warn|Engine|Sonarr <script>bad()</script> slow", "   at Something.Trace()"] },
@@ -115,6 +117,29 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   await tick();
   const noSecondDialog = !root.querySelector(".cl-modal") && letGoCalls() === 2;
   check(explains && cancelled && first && noSecondDialog, `${tag}: Let go asks first and explains itself; Cancel does nothing; "not again this session" stops asking`);
+  // Settings sub-pages
+  mounted.show("settings/viewers");
+  await tick();
+  const visible = [...root.querySelectorAll(".cl-sub")].filter((d) => !d.classList.contains("cl-hidden")).map((d) => d.getAttribute("data-sub"));
+  const subs = [...root.querySelectorAll("[data-sub-link]")].map((b) => b.getAttribute("data-sub-link"));
+  check(visible.join() === "viewers" && subs.join() === (host === "app" ? "connections,cleanup,keeping,viewers,notifications,general,backup" : "connections,cleanup,keeping,viewers,notifications,backup")
+    && root.querySelector('input[name="inactiveDays"]').closest(".cl-sub").getAttribute("data-sub") === "viewers", `${tag}: settings split into sub-pages; one shows at a time`);
+  root.querySelector('input[name="inactiveDays"]').value = "99";
+  root.querySelector('input[name="graceDays"]').value = "42";
+  root.querySelector('[data-reset="viewers"]').click();
+  let rd = root.querySelector(".cl-modal");
+  const resetExplains = rd && rd.textContent.includes(L["sub.viewers"]);
+  rd.querySelector('[data-answer="ok"]').click();
+  await tick();
+  const inactiveReset = root.querySelector('input[name="inactiveDays"]').value === "30" && root.querySelector('input[name="graceDays"]').value === "42";
+  root.querySelector('[data-page="settings"] form').dispatchEvent(new w.Event("submit", { cancelable: true }));
+  await tick();
+  check(resetExplains && inactiveReset && bodies.settings.backupFirst === true && bodies.settings.settings.inactiveDays === 30 && bodies.settings.settings.excludedUserIds.length === 0,
+    `${tag}: Reset to defaults only resets its own page, asks first, and saving makes a backup first`);
+  mounted.show("settings/backup");
+  await tick();
+  check(root.querySelector('[data-el="saveRow"]').classList.contains("cl-hidden") && root.querySelector('[data-backup-restore="clearr_backup_scheduled_2026-11-30_04-00-00.json"]') !== null
+    && root.textContent.includes(L["backups.kind.scheduled"]), `${tag}: Backup page lists the backups with Restore, Download and Delete`);
   const prob = root.querySelector('[data-el="problems"]');
   check(!prob.classList.contains("cl-hidden") && prob.textContent.includes(L["problem.runFailed"].replace("{scope}", L["scope.movies"]).replace("{error}", "Radarr: can't connect <b>x</b>")) && prob.querySelector("b") === null && prob.textContent.includes(L["problems.times"].replace("{count}", "2")), `${tag}: problems shown at the top, translated, as text`);
   check(root.querySelectorAll(".cl-root").length === 3 && [...root.querySelectorAll(".cl-root")].find((x) => x.value === "/kids/").checked && root.querySelector('[data-el="testNotify"]') !== null && root.querySelector('[data-el="exportBackup"]') !== null, `${tag}: root folders listed (the left-out one ticked), notification test and backup buttons`);

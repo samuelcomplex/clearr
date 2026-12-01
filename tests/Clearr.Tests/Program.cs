@@ -400,6 +400,25 @@ Expect(!bad!["ok"]!.GetValue<bool>() && bad["message"]!.GetValue<string>().Conta
 
 var cur = (await http.GetFromJsonAsync<JsonObject>("/api/settings"))!;
 var apiKey = cur["apiKey"]!.GetValue<string>();
+
+// Settings → Backup over HTTP, and Reset to defaults making a backup first.
+var defaults = (await http.GetFromJsonAsync<JsonObject>("/api/settings/defaults"))!;
+Expect(defaults["graceDays"]!.GetValue<int>() == 7 && defaults["passwordHash"]!.GetValue<string>() == "", "Defaults are available for Reset to defaults");
+var made = (await (await http.PostAsync("/api/backups", null)).Content.ReadFromJsonAsync<JsonObject>())!;
+var madeName = made["name"]!.GetValue<string>();
+var listed = (await http.GetFromJsonAsync<JsonArray>("/api/backups"))!;
+var stored = await http.GetStringAsync("/api/backups/" + madeName);
+Expect(made["kind"]!.GetValue<string>() == "manual" && listed.Any(b => b!["name"]!.GetValue<string>() == madeName) && stored.Contains("clearrBackup"), "Backup now, listed and downloadable");
+var graceBefore = cur["settings"]!["graceDays"]!.GetValue<int>();
+var changed = cur["settings"]!.DeepClone();
+changed["graceDays"] = graceBefore + 5;
+Expect((await http.PutAsJsonAsync("/api/settings", new JsonObject { ["settings"] = changed, ["backupFirst"] = true })).IsSuccessStatusCode
+    && (await http.GetFromJsonAsync<JsonArray>("/api/backups"))!.Any(b => b!["kind"]!.GetValue<string>() == "before-reset"), "Saving after Reset to defaults makes a backup first");
+var restored = await http.PostAsync("/api/backups/" + madeName + "/restore", null);
+var afterRestore = (await http.GetFromJsonAsync<JsonObject>("/api/settings"))!;
+Expect(restored.IsSuccessStatusCode && afterRestore["settings"]!["graceDays"]!.GetValue<int>() == graceBefore
+    && (await http.GetFromJsonAsync<JsonArray>("/api/backups"))!.Any(b => b!["kind"]!.GetValue<string>() == "before-restore"), "Restoring a stored backup brings the settings back, after a backup of the current ones");
+Expect((await http.GetAsync("/api/backups/..%2Fsettings.json")).StatusCode == HttpStatusCode.NotFound && (await http.DeleteAsync("/api/backups/" + madeName)).IsSuccessStatusCode, "Backups: only backup files are served; delete works");
 var badCert = cur["settings"]!.DeepClone();
 badCert["https"]!["certificatePath"] = "/missing/fullchain.pem";
 var badPut = await http.PutAsJsonAsync("/api/settings", new JsonObject { ["settings"] = badCert });

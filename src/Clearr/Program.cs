@@ -71,6 +71,7 @@ builder.Services.AddSingleton(fileLogs);
 builder.Services.AddSingleton<KeepStore>();
 builder.Services.AddSingleton<HistoryStore>();
 builder.Services.AddSingleton<ProblemStore>();
+builder.Services.AddSingleton(sp => new BackupStore(sp.GetRequiredService<ConfigPaths>(), sp.GetRequiredService<SettingsStore>(), sp.GetRequiredService<KeepStore>(), typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"));
 builder.Services.AddSingleton<AuthService>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddSingleton<ILibrarySource>(sp => new JellyfinApiSource(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<SettingsStore>().Get));
@@ -189,9 +190,14 @@ api.MapGet("/settings", (SettingsStore st, AuthService auth) =>
     return Results.Ok(new { settings = s, hasPassword, apiKey = auth.ApiKey });
 });
 
-api.MapPut("/settings", async (HttpContext ctx, SettingsStore st) =>
+api.MapPut("/settings", async (HttpContext ctx, SettingsStore st, BackupStore backups) =>
 {
     var body = await JsonNode.ParseAsync(ctx.Request.Body) ?? new JsonObject();
+    if (body["backupFirst"]?.GetValue<bool>() == true)
+    {
+        backups.Create("before-reset"); // a page was reset to its defaults: keep what it was
+    }
+
     var incoming = body["settings"].Deserialize<ClearrSettings>(Json.Options) ?? new ClearrSettings();
     var current = st.Get();
     incoming.PasswordHash = current.PasswordHash;
@@ -374,12 +380,42 @@ api.MapPost("/notifications/test", async (HttpContext ctx, ClearrEngine svc, Set
 api.MapGet("/backup", (SettingsStore st, KeepStore keep) =>
     Results.Text(Backup.Create(st, keep, version).ToJsonString(Json.Options), "application/json"));
 
-api.MapPost("/backup/restore", async (HttpContext ctx, SettingsStore st, KeepStore keep) =>
+api.MapPost("/backup/restore", async (HttpContext ctx, SettingsStore st, KeepStore keep, BackupStore backups) =>
 {
     var body = await JsonNode.ParseAsync(ctx.Request.Body);
+    if (body is not JsonObject o || o[Backup.Marker] is null)
+    {
+        return Results.BadRequest(new { error = "This isn't a Clearr backup file." });
+    }
+
+    backups.Create("before-restore");
     var problem = Backup.Restore(body, st, keep, s => s.AllowDirectDelete = st.Get().AllowDirectDelete);
     return problem == null ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = problem });
 });
+
+api.MapGet("/backups", (BackupStore backups) => Results.Ok(backups.List()));
+
+api.MapPost("/backups", (BackupStore backups) => Results.Ok(backups.Create("manual")));
+
+api.MapGet("/backups/{name}", (string name, BackupStore backups) =>
+    backups.Read(name) is string text ? Results.Text(text, "application/json") : Results.NotFound(new { error = "No such backup" }));
+
+api.MapDelete("/backups/{name}", (string name, BackupStore backups) =>
+    backups.Delete(name) ? Results.Ok(new { ok = true }) : Results.NotFound(new { error = "No such backup" }));
+
+api.MapPost("/backups/{name}/restore", (string name, SettingsStore st, KeepStore keep, BackupStore backups) =>
+{
+    if (backups.Read(name) is not string text)
+    {
+        return Results.NotFound(new { error = "No such backup" });
+    }
+
+    backups.Create("before-restore");
+    var problem = Backup.Restore(JsonNode.Parse(text), st, keep, s => s.AllowDirectDelete = st.Get().AllowDirectDelete);
+    return problem == null ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = problem });
+});
+
+api.MapGet("/settings/defaults", () => Results.Text(JsonSerializer.Serialize(new ClearrSettings(), Json.Options), "application/json"));
 
 api.MapGet("/logs", (int? lines, FileLoggerProvider logs) => Results.Ok(LogFiles.List(logs, lines ?? 500)));
 

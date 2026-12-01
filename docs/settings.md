@@ -2,6 +2,20 @@
 
 Everything is set in the web UI (**Settings**). This page explains each setting and its default.
 
+Like Sonarr and Radarr, Settings is split into pages (in the app they're listed under Settings in the sidebar):
+
+| Page | What's on it |
+|---|---|
+| **Connections** | Jellyfin (app), Sonarr, Radarr, Seerr; removing through Jellyfin (plugin) |
+| **Cleanup** | Modes and run times, the show rules, the Daily show tag, per-run limit, grace period, free-space target |
+| **Keeping** | Keep tags, favourites, the Leaving soon collection, root folders and Let go |
+| **Viewers** | Dropped-off viewers, ignored users, waiting for Seerr requesters |
+| **Notifications** | ntfy, Discord, webhook, Home Assistant summary |
+| **General** (app) | Language, Debug logging, password and API key, HTTPS |
+| **Backup** | Stored backups, Backup now, backup files |
+
+**Reset to defaults** at the top of each page (except Backup) fills that page's settings in with Clearr's defaults after asking. Nothing changes until you click **Save**, and saving makes a backup of your current settings first.
+
 ## Connections
 
 | Setting | Notes |
@@ -113,6 +127,14 @@ rest:
 For the plugin, use `http://jellyfin:8096/Clearr/summary` with the header `Authorization: MediaBrowser Token="…"` and an API key from *Dashboard → API Keys*.
 
 ## Backup
+
+Clearr keeps backups of your settings and Keep list on the server (in `/config/backups` in the app, Jellyfin's data folder in the plugin), like Sonarr's *System → Backup*:
+
+- **Weekly**, automatically (in the plugin, checked whenever one of its scheduled tasks runs).
+- **Before a restore** and **before a reset to defaults**, automatically.
+- **Backup now**, whenever you like.
+
+The newest 10 of each kind are kept. Each one can be restored, downloaded or deleted from the Backup page; restoring asks first and makes a backup of what you have now. Like the backup files below, they contain your API keys but not the UI password.
 
 **Download backup** saves your settings and the Keep list as one JSON file; **Restore from file…** loads one, in the app or the plugin, from this or an older version of Clearr. The file contains your Sonarr, Radarr and Jellyfin API keys, so keep it somewhere safe. The UI password isn't in it, and restoring keeps the password, the *Also remove items Sonarr/Radarr don't manage* choice and (in the plugin) the Jellyfin connection of the server you restore on.
 

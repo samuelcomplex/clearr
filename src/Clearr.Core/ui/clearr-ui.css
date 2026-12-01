@@ -138,3 +138,15 @@
 .cl-modal-skip legend { color: var(--cl-muted, #9a9a9a); font-size: 12px; padding: 0 4px; }
 .cl-modal-skip label.cl-check { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 .cl-modal-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+.clearr .cl-subnav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; border-bottom: 1px solid var(--cl-border); padding-bottom: 10px; }
+.clearr .cl-subnav button { background: none; border: 1px solid transparent; color: var(--cl-muted); padding: 6px 12px; border-radius: 6px; cursor: pointer; font: inherit; }
+.clearr .cl-subnav button:hover { color: var(--cl-text); background: var(--cl-panel); }
+.clearr .cl-subnav button.cl-active { color: var(--cl-text); border-color: var(--cl-accent); }
+.clearr .cl-sub-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.clearr .cl-sub-head h2 { margin: 0; }
+.clearr .cl-warn-text { color: var(--cl-orange); }
+.clearr .cl-backups td { vertical-align: middle; }
+.clearr .cl-backup-actions { white-space: nowrap; text-align: right; }
+.clearr .cl-subnav.cl-subnav-sidebar { display: none; }
+@media (max-width: 760px) { .clearr .cl-subnav.cl-subnav-sidebar { display: flex; } }

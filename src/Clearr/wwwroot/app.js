@@ -52,7 +52,12 @@
 
     function route() {
         var page = (location.hash || '#shows').slice(1);
-        Array.prototype.forEach.call(document.querySelectorAll('.nav-link'), function (a) { a.classList.toggle('active', a.getAttribute('data-page') === page); });
+        if (page === 'settings') page = 'settings/connections';
+        var top = page.split('/')[0];
+        Array.prototype.forEach.call(document.querySelectorAll('.nav-link'), function (a) { a.classList.toggle('active', a.getAttribute('data-page') === top); });
+        // Like Sonarr/Radarr: the settings sub-pages are listed under Settings while it's open.
+        Array.prototype.forEach.call(document.querySelectorAll('.nav-sub'), function (a) { a.classList.toggle('active', a.getAttribute('data-page') === page); });
+        $('#settingsSubs').classList.toggle('open', top === 'settings');
         ui.show(page);
     }
 
@@ -61,7 +66,7 @@
     }).then(function (s) {
         if (s.passwordRequired && !s.authenticated) { showLogin(); return; }
         $('#app').classList.remove('hidden');
-        ui = ClearrUI.mount($('#root'), { host: 'app', api: api, onStatus: onStatus, onNavigate: function (p) { location.hash = p; } });
+        ui = ClearrUI.mount($('#root'), { host: 'app', api: api, onStatus: onStatus, subNav: 'sidebar', onNavigate: function (p) { location.hash = p; } });
         window.addEventListener('hashchange', route);
         route();
     });

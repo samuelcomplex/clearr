@@ -16,12 +16,14 @@ public class Scheduler : BackgroundService
     private readonly SettingsStore _settings;
     private readonly ILogger<Scheduler> _log;
     private readonly Dictionary<CleanupScope, DateOnly> _lastRun = new();
+    private readonly BackupStore? _backups;
 
-    public Scheduler(ClearrEngine clearr, SettingsStore settings, ILogger<Scheduler> log)
+    public Scheduler(ClearrEngine clearr, SettingsStore settings, ILogger<Scheduler> log, BackupStore? backups = null)
     {
         _clearr = clearr;
         _settings = settings;
         _log = log;
+        _backups = backups;
 
         // Started after today's run time: that kind's first run is tomorrow (no surprise cleanup on startup).
         var s = settings.Get();
@@ -57,6 +59,7 @@ public class Scheduler : BackgroundService
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+                WeeklyBackup();
                 foreach (var kind in Kinds)
                 {
                     await RunIfDueAsync(kind, stoppingToken);
@@ -66,6 +69,21 @@ public class Scheduler : BackgroundService
             {
                 return;
             }
+        }
+    }
+
+    private void WeeklyBackup()
+    {
+        try
+        {
+            if (_backups?.CreateIfDue(TimeSpan.FromDays(7)) == true)
+            {
+                _log.LogInformation("Weekly backup made");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning("Weekly backup failed: {Message}", ex.Message);
         }
     }
 

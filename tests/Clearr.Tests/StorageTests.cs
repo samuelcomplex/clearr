@@ -106,6 +106,27 @@ internal static class StorageTests
         problems.Clear();
         Expect(new ProblemStore(pp).All().Count == 0, "Problems: dismissing clears them");
 
+        // Stored backups (Settings → Backup).
+        var bp = new ConfigPaths(Path.Combine(root, "stored"));
+        var bkSettings = new SettingsStore(bp);
+        var bk = new KeepStore(bp);
+        var backups = new BackupStore(bp, bkSettings, bk, "0.3.0");
+        var t0 = new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc);
+        Expect(backups.CreateIfDue(TimeSpan.FromDays(7), t0) && !backups.CreateIfDue(TimeSpan.FromDays(7), t0.AddDays(6)) && backups.CreateIfDue(TimeSpan.FromDays(7), t0.AddDays(7)), "Backups: a weekly one when it's due, not before");
+        var manual = backups.Create("manual", t0.AddDays(8));
+        var list = backups.List();
+        Expect(list.Count == 3 && list[0].Name == manual.Name && list[0].Kind == "manual" && list.Count(b => b.Kind == "scheduled") == 2 && backups.Read(manual.Name)!.Contains("clearrBackup"), "Backups: listed newest first with their kind, and readable");
+        for (var i = 0; i < 14; i++)
+        {
+            backups.Create("before-reset", t0.AddDays(10).AddMinutes(i));
+        }
+
+        Expect(backups.List().Count(b => b.Kind == "before-reset") == BackupStore.KeepPerKind && backups.List().Count(b => b.Kind == "scheduled") == 2, "Backups: only the newest 10 of each kind are kept");
+        var same = backups.Create("manual", t0.AddDays(8));
+        Expect(same.Name != manual.Name && backups.List().Count(b => b.Kind == "manual") == 2, "Backups: two in the same second get different names");
+        Expect(backups.Read("../settings.json") == null && backups.Read("clearr_backup_manual_2026-12-01_04-00-00.json/../../x") == null && !backups.Delete("../keep.json") && !backups.Delete("settings.json"), "Backups: only backup files can be read or deleted");
+        Expect(backups.Delete(manual.Name) && backups.Read(manual.Name) == null, "Backups: delete");
+
         // Backup and restore.
         var from = new ConfigPaths(Path.Combine(root, "backup-from"));
         var fromSettings = new SettingsStore(from);

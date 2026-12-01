@@ -90,6 +90,9 @@
     function e(key, args) { return esc(t(key, args)); }
 
     /** An ⓘ that explains something on hover, or on tap/focus on touch screens (clicking it never ticks a box; see mount). */
+    /** The settings sub-pages, in menu order. */
+    function settingsSubs(host) { return ['connections', 'cleanup', 'keeping', 'viewers', 'notifications'].concat(host === 'app' ? ['general'] : []).concat(['backup']); }
+
     function infoTip(key) { return key ? ' <span class="cl-info" tabindex="0" role="note" aria-label="' + e(key) + '" data-tip="' + e(key) + '">ⓘ</span>' : ''; }
 
     function template(host) {
@@ -102,6 +105,11 @@
                 '<button type="button" class="cl-btn cl-small cl-test" data-test="' + svc + '">' + e('settings.test') + '</button><span class="cl-test-result"></span></div>';
         };
         var info = infoTip;
+        var subs = settingsSubs(host);
+        var subOpen = function (key) {
+            return '<div class="cl-sub cl-hidden" data-sub="' + key + '"><div class="cl-sub-head"><h2>' + e('sub.' + key) + '</h2>' +
+                (key === 'backup' ? '' : '<button type="button" class="cl-btn cl-small" data-reset="' + key + '">' + e('settings.resetDefaults') + '</button>') + '</div>';
+        };
         var check = function (name, key, tip) { return '<label class="cl-check"><input type="checkbox" name="' + name + '"> ' + e(key) + info(tip) + '</label>'; };
         var modeSelect = function (name, labelKey) {
             return '<label>' + e(labelKey) + info('tip.mode') + '<select name="' + name + '">' +
@@ -138,17 +146,18 @@
                 '<div class="cl-log" data-el="log"></div></section>' : '') +
 
             '<section class="cl-page" data-page="settings"><h1>' + e('nav.settings') + '</h1>' +
+            // Sub-pages like Sonarr/Radarr; the app also lists them in its sidebar (opts.subNav === 'sidebar').
+            '<nav class="cl-subnav" data-el="subnav">' + subs.map(function (k) { return '<button type="button" data-sub-link="' + k + '">' + e('sub.' + k) + '</button>'; }).join('') + '</nav>' +
             '<form class="cl-settings" data-el="form" autocomplete="off">' +
-            '<h2>' + e('settings.connections') + '</h2>' +
+            subOpen('connections') +
             (app ? conn('jellyfin', 'Jellyfin', 'settings.required', 'http://192.168.1.6:8096', 'settings.jellyfinKeyHint') : '') +
             conn('sonarr', 'Sonarr', 'settings.forShows', 'http://192.168.1.6:8989', 'settings.arrKeyHint') +
             conn('radarr', 'Radarr', 'settings.forMovies', 'http://192.168.1.6:7878', 'settings.arrKeyHint') +
             conn('seerr', 'Seerr', 'settings.seerrNote', 'http://192.168.1.6:5055', 'settings.seerrKeyHint') +
-            check('waitForRequester', 'settings.waitForRequester', 'tip.waitForRequester') +
             '<p class="cl-hint">' + e('settings.arrHint') + '</p>' +
             (app ? '' : check('allowDirectDelete', 'settings.allowDirectDelete', 'tip.allowDirectDelete')) +
-
-            '<h2>' + e('settings.cleanup') + '</h2>' +
+            '</div>' +
+            subOpen('cleanup') +
             '<p class="cl-hint">' + e(app ? 'settings.modesHint' : 'settings.modesHintPlugin') + '</p>' +
             '<h3>' + e('nav.shows') + '</h3>' +
             modeSelect('showsMode', 'settings.mode') + time('showsScheduleTime') +
@@ -157,6 +166,7 @@
             check('requireEndedForShowDelete', 'settings.requireEnded', 'tip.requireEnded') +
             check('protectLatestSeasonOfContinuing', 'settings.protectLatest', 'tip.protectLatest') +
             check('includeSpecials', 'settings.includeSpecials', 'tip.includeSpecials') +
+            '<label>' + e('settings.dailyTag') + info('tip.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
             '<h3>' + e('nav.movies') + '</h3>' +
             modeSelect('moviesMode', 'settings.mode') + time('moviesScheduleTime') +
             (app ? '<p class="cl-hint">' + e('settings.timeZoneHint') + '</p>' : '') +
@@ -165,22 +175,26 @@
             '<label>' + e('settings.grace') + info('tip.grace') + '<input name="graceDays" type="number" min="0"></label>' +
             '<label>' + e('settings.freeSpace') + info('tip.freeSpace') + '<input name="freeSpaceTargetGb" type="number" min="0"><span class="cl-hint">' + e('settings.freeSpaceHint') + '</span></label>' +
             check('refreshJellyfinAfterCleanup', 'settings.refreshJellyfin', 'tip.refreshJellyfin') +
+            '</div>' +
+            subOpen('keeping') +
             '<label>' + e('settings.keepTag') + info('tip.keepTags') + '<input name="keepTag" class="cl-tagbox" data-multi="1" autocomplete="off"><span class="cl-hint">' + e('settings.keepTagHint') + '</span></label>' +
-            '<label>' + e('settings.dailyTag') + info('tip.dailyTag') + '<input name="dailyTag" class="cl-tagbox" placeholder="daily" autocomplete="off"><span class="cl-hint">' + e('settings.dailyTagHint') + '</span></label>' +
             check('keepFavorites', 'settings.keepFavorites', 'tip.keepFavorites') +
             check('leavingSoonCollection', 'leaving.enable', 'leaving.how') +
             '<label>' + e('leaving.name') + '<input name="leavingSoonName"></label>' +
             '<h3>' + e('roots.title') + '</h3><p class="cl-hint">' + e('roots.hint') + '</p><div data-el="roots" class="cl-users"></div>' +
             check('confirmLetGo', 'settings.confirmLetGo', 'tip.confirmLetGo') +
-
-            '<h2>' + e('settings.droppedOff') + '</h2>' +
+            '</div>' +
+            subOpen('viewers') +
+            '<h3>' + e('settings.droppedOff') + '</h3>' +
             '<label>' + e('settings.inactiveDays') + info('tip.inactiveDays') + '<input name="inactiveDays" type="number" min="1"></label>' +
             '<label>' + e('settings.sampledMax') + info('tip.sampled') + '<input name="sampledMaxEpisodes" type="number" min="0"></label>' +
             check('abandonedUsersBlockCleanup', 'settings.abandonedBlock', 'tip.abandoned') +
-
-            '<h2>' + e('settings.users') + info('tip.users') + '</h2><p class="cl-hint">' + e('settings.usersHint') + '</p><div data-el="users" class="cl-users"></div>' +
-
-            '<h2>' + e('notify.heading') + '</h2><p class="cl-hint">' + e('notify.hint') + '</p>' +
+            '<h3>' + e('settings.users') + info('tip.users') + '</h3><p class="cl-hint">' + e('settings.usersHint') + '</p><div data-el="users" class="cl-users"></div>' +
+            '<h3>Seerr</h3>' +
+            check('waitForRequester', 'settings.waitForRequester', 'tip.waitForRequester') +
+            '</div>' +
+            subOpen('notifications') +
+            '<p class="cl-hint">' + e('notify.hint') + '</p>' +
             '<label>' + e('notify.ntfyUrl') + '<input name="notifications.ntfyUrl" placeholder="https://ntfy.sh/my-clearr"></label>' +
             '<label>' + e('notify.ntfyToken') + '<input name="notifications.ntfyToken" type="password" autocomplete="off"><span class="cl-hint">' + e('notify.ntfyTokenHint') + '</span></label>' +
             '<label>' + e('notify.discord') + '<input name="notifications.discordWebhookUrl" type="password" autocomplete="off" placeholder="https://discord.com/api/webhooks/…"></label>' +
@@ -190,19 +204,18 @@
                 Object.keys(LANGUAGES).map(function (c) { return '<option value="' + c + '">' + esc(LANGUAGES[c]) + '</option>'; }).join('') + '</select></label>' +
             '<button type="button" class="cl-btn cl-small" data-el="testNotify">' + e('notify.test') + '</button><span data-el="notifyResult" class="cl-test-result"></span>' +
             '<p class="cl-hint">' + e('notify.summaryHint', { path: host === 'app' ? '/api/summary' : '/Clearr/summary' }) + '</p>' +
-
+            '</div>' +
             // The plugin follows the Jellyfin user's display language, so only the app has a Language setting.
-            (app ? '<h2>' + e('settings.general') + '</h2>' +
+            (app ? subOpen('general') +
                 '<label>' + e('settings.language') + '<select name="language"><option value="">' + e('settings.languageAuto') + '</option>' +
                 Object.keys(LANGUAGES).map(function (c) { return '<option value="' + c + '">' + esc(LANGUAGES[c]) + '</option>'; }).join('') + '</select></label>' +
-                check('debugLogging', 'settings.debugLogging', 'tip.debugLogging') : '') +
-
-            (app ? '<h2>' + e('settings.security') + '</h2><p class="cl-hint" data-el="pwState"></p>' +
+                check('debugLogging', 'settings.debugLogging', 'tip.debugLogging') +
+            '<h3>' + e('settings.security') + '</h3><p class="cl-hint" data-el="pwState"></p>' +
                 '<label>' + e('settings.newPassword') + '<input data-el="newPassword" type="password" autocomplete="new-password" placeholder="' + e('settings.newPasswordPlaceholder') + '"></label>' +
                 '<label class="cl-check cl-hidden" data-el="clearPwRow"><input type="checkbox" data-el="clearPassword"> ' + e('settings.removePassword') + '</label>' +
                 '<label>' + e('settings.apiKey') + ' <span class="cl-hint">' + e('settings.apiKeyHint') + '</span><input data-el="apiKey" readonly></label>' +
 
-                '<h2>HTTPS</h2>' +
+                '<h3>HTTPS</h3>' +
                 '<p class="cl-hint">' + e('https.hint') + '</p>' +
                 '<p class="cl-hint" data-el="httpsState"></p>' +
                 check('https.enabled', 'https.enable') +
@@ -211,16 +224,20 @@
                 '<label>' + e('https.key') + '<input name="https.keyPath" placeholder="/certs/privkey.pem"><span class="cl-hint">' + e('https.keyHint') + '</span></label>' +
                 '<label>' + e('https.password') + '<input name="https.certificatePassword" type="password" autocomplete="off"><span class="cl-hint">' + e('https.passwordHint') + '</span></label>' +
                 '<button type="button" class="cl-btn cl-small" data-el="checkCert">' + e('https.check') + '</button><span data-el="certResult" class="cl-test-result"></span>' +
-                '<div data-el="restartRow" class="cl-banner cl-hidden cl-restart-row">' + e('https.restartNeeded') + ' <button type="button" class="cl-btn cl-small cl-primary" data-el="restart">' + e('https.restart') + '</button></div>'
-                : '') +
-
-            '<div class="cl-save-row"><button type="submit" class="cl-btn cl-primary">' + e('settings.save') + '</button><span data-el="saveMsg"></span></div>' +
-            '<h3>' + e('backup.title') + '</h3>' +
+                '<div data-el="restartRow" class="cl-banner cl-hidden cl-restart-row">' + e('https.restartNeeded') + ' <button type="button" class="cl-btn cl-small cl-primary" data-el="restart">' + e('https.restart') + '</button></div>' +
+                '</div>' : '') +
+            '<div class="cl-save-row" data-el="saveRow"><button type="submit" class="cl-btn cl-primary">' + e('settings.save') + '</button><span data-el="saveMsg"></span></div>' +
+            subOpen('backup') +
+            '<p class="cl-hint">' + e('backups.hint') + '</p>' +
+            '<button type="button" class="cl-btn cl-small cl-primary" data-el="backupNow">' + e('backups.now') + '</button> <span data-el="backupsMsg" class="cl-test-result"></span>' +
+            '<div data-el="backupList"></div>' +
+            '<h3>' + e('backup.fileTitle') + '</h3>' +
             '<p class="cl-hint">' + e('backup.hint') + '</p>' +
             '<button type="button" class="cl-btn cl-small" data-el="exportBackup">' + e('backup.export') + '</button> ' +
             '<button type="button" class="cl-btn cl-small" data-el="importBackup">' + e('backup.import') + '</button>' +
             '<input type="file" accept=".json,application/json" data-el="backupFile" class="cl-hidden">' +
             '<span data-el="backupMsg" class="cl-test-result"></span>' +
+            '</div>' +
             '</form></section>';
     }
 
@@ -307,7 +324,11 @@
         // ------------------------------------------------------------ pages
         function show(page) {
             var pages = host === 'app' ? ['shows', 'movies', 'history', 'settings', 'logs'] : ['shows', 'movies', 'history', 'settings'];
+            var parts = String(page || '').split('/');
+            page = parts[0];
             if (pages.indexOf(page) < 0) page = 'shows';
+            if (page === 'settings') state.sub = settingsSubs(host).indexOf(parts[1]) >= 0 ? parts[1] : (state.sub || 'connections');
+            var wasSettings = state.page === 'settings';
             state.page = page;
             return ready.then(function () {
                 all('.cl-page').forEach(function (p) {
@@ -322,7 +343,48 @@
                 }
                 if (page === 'history') loadHistory();
                 if (page === 'logs') loadLogs();
-                if (page === 'settings') loadSettings();
+                if (page === 'settings') {
+                    showSub(state.sub);
+                    if (!wasSettings || !state.settings) loadSettings();
+                }
+            });
+        }
+
+        function showSub(key) {
+            all('.cl-sub').forEach(function (d) { d.classList.toggle('cl-hidden', d.getAttribute('data-sub') !== key); });
+            all('[data-sub-link]').forEach(function (b) { b.classList.toggle('cl-active', b.getAttribute('data-sub-link') === key); });
+            el('saveRow').classList.toggle('cl-hidden', key === 'backup');
+            if (key === 'backup') loadBackups();
+        }
+
+        // ------------------------------------------------------------ dialogs
+        // A small dialog in place of the browser's confirm: a title, paragraphs, optional extra content, Cancel and OK.
+        function dialog(o) {
+            return new Promise(function (resolve) {
+                var wrap = document.createElement('div');
+                wrap.className = 'cl-modal-back';
+                wrap.innerHTML = '<div class="cl-modal" role="dialog" aria-modal="true" aria-labelledby="cl-modal-title">' +
+                    '<h3 id="cl-modal-title">' + esc(o.title) + '</h3>' +
+                    (o.body || '').split('\n\n').filter(function (x) { return x; }).map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') +
+                    (o.extra || '') +
+                    '<div class="cl-modal-buttons"><button type="button" class="cl-btn" data-answer="cancel">' + e('dialog.cancel') + '</button> ' +
+                    '<button type="button" class="cl-btn ' + (o.danger ? 'cl-danger' : 'cl-primary') + '" data-answer="ok">' + esc(o.ok) + '</button></div></div>';
+                root.appendChild(wrap);
+                var done = function (ok) {
+                    var result = { ok: ok, el: wrap };
+                    if (o.read) o.read(wrap, result);
+                    wrap.remove();
+                    document.removeEventListener('keydown', onKey);
+                    resolve(result);
+                };
+                var onKey = function (ev) { if (ev.key === 'Escape') done(false); };
+                document.addEventListener('keydown', onKey);
+                wrap.addEventListener('click', function (ev) {
+                    if (ev.target === wrap) { done(false); return; }
+                    var a = ev.target.closest('[data-answer]');
+                    if (a) done(a.getAttribute('data-answer') === 'ok');
+                });
+                wrap.querySelector('[data-answer="cancel"]').focus();
             });
         }
 
@@ -464,33 +526,16 @@
 
         // The Let go confirmation, with a way to stop asking until the page is closed, or for good (undo in Settings).
         function confirmLetGo(name) {
-            return new Promise(function (resolve) {
-                var wrap = document.createElement('div');
-                wrap.className = 'cl-modal-back';
-                wrap.innerHTML = '<div class="cl-modal" role="dialog" aria-modal="true" aria-labelledby="cl-letgo-title">' +
-                    '<h3 id="cl-letgo-title">' + e('letgo.dialogTitle', { name: name }) + '</h3>' +
-                    t('letgo.dialogBody').split('\n\n').map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
-                    '<fieldset class="cl-modal-skip"><legend>' + e('letgo.askLegend') + '</legend>' +
+            return dialog({
+                title: t('letgo.dialogTitle', { name: name }),
+                body: t('letgo.dialogBody'),
+                ok: t('letgo.button'),
+                danger: true,
+                extra: '<fieldset class="cl-modal-skip"><legend>' + e('letgo.askLegend') + '</legend>' +
                     '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="" checked> ' + e('letgo.askAlways') + '</label>' +
                     '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="session"> ' + e('letgo.askSession') + '</label>' +
-                    '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="always"> ' + e('letgo.askNever') + '</label></fieldset>' +
-                    '<div class="cl-modal-buttons"><button type="button" class="cl-btn" data-answer="cancel">' + e('letgo.cancel') + '</button> ' +
-                    '<button type="button" class="cl-btn cl-danger" data-answer="ok">' + e('letgo.button') + '</button></div></div>';
-                root.appendChild(wrap);
-                var done = function (ok) {
-                    var picked = wrap.querySelector('input[name="cl-letgo-skip"]:checked');
-                    wrap.remove();
-                    document.removeEventListener('keydown', onKey);
-                    resolve({ ok: ok, skip: ok && picked ? picked.value : '' });
-                };
-                var onKey = function (ev) { if (ev.key === 'Escape') done(false); };
-                document.addEventListener('keydown', onKey);
-                wrap.addEventListener('click', function (ev) {
-                    if (ev.target === wrap) { done(false); return; }
-                    var a = ev.target.closest('[data-answer]');
-                    if (a) done(a.getAttribute('data-answer') === 'ok');
-                });
-                wrap.querySelector('[data-answer="cancel"]').focus();
+                    '<label class="cl-check"><input type="radio" name="cl-letgo-skip" value="always"> ' + e('letgo.askNever') + '</label></fieldset>',
+                read: function (w, r) { var picked = w.querySelector('input[name="cl-letgo-skip"]:checked'); r.skip = r.ok && picked ? picked.value : ''; }
             });
         }
 
@@ -614,6 +659,43 @@
 
             setupTagBoxes();
 
+            // Sub-page menu (in the app the sidebar lists the sub-pages, so this one only shows on narrow screens).
+            if (opts.subNav === 'sidebar') el('subnav').classList.add('cl-subnav-sidebar');
+            all('[data-sub-link]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var target = 'settings/' + b.getAttribute('data-sub-link');
+                    if (opts.onNavigate) opts.onNavigate(target); else show(target);
+                });
+            });
+
+            // Reset a sub-page to its defaults: fills the fields in; Save keeps them (after a backup), leaving the page discards them.
+            all('[data-reset]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var key = b.getAttribute('data-reset');
+                    dialog({ title: t('reset.title', { page: t('sub.' + key) }), body: t('reset.body'), ok: t('settings.resetDefaults'), danger: true }).then(function (r) {
+                        if (!r.ok) return null;
+                        return api('settings/defaults').then(function (d) {
+                            var page = root.querySelector('.cl-sub[data-sub="' + key + '"]');
+                            Array.prototype.forEach.call(page.querySelectorAll('[name]'), function (f) {
+                                var v = getPath(d, f.name);
+                                if (f.type === 'checkbox') f.checked = !!v; else f.value = v == null ? '' : v;
+                            });
+                            if (key === 'viewers') { state.excluded = []; renderUsers(); }
+                            if (key === 'keeping') { state.resetExceptions = true; loadRoots([]); }
+                            state.backupFirst = true;
+                            var out = el('saveMsg');
+                            out.textContent = t('reset.filled'); out.className = 'cl-warn-text';
+                        });
+                    }).catch(function (err) { alert(err.message); });
+                });
+            });
+
+            el('backupNow').addEventListener('click', function () {
+                var m = el('backupsMsg');
+                api('backups', 'POST').then(function () { m.textContent = t('backups.made'); m.className = 'cl-test-result cl-ok'; return loadBackups(); })
+                    .catch(function (err) { m.textContent = err.message; m.className = 'cl-test-result cl-error'; });
+            });
+
             el('exportBackup').addEventListener('click', function () {
                 api('backup').then(function (data) {
                     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -655,11 +737,13 @@
                 });
                 s.excludedUserIds = (state.excluded || []).slice();
                 s.excludedRootFolders = all('.cl-root:checked').map(function (x) { return x.value; });
-                var body = { settings: s };
+                if (state.resetExceptions) s.rootFolderExceptions = [];
+                var body = { settings: s, backupFirst: !!state.backupFirst };
                 if (host === 'app') { body.newPassword = el('newPassword').value; body.clearPassword = el('clearPassword').checked; }
                 var out = el('saveMsg');
                 var languageChanged = (state.settings || {}).language !== s.language;
                 api('settings', 'PUT', body).then(function () {
+                    state.backupFirst = false; state.resetExceptions = false;
                     if (languageChanged) { location.reload(); return null; }
                     out.textContent = t('settings.saved'); out.className = 'cl-ok';
                     setTimeout(function () { out.textContent = ''; }, 3000);
@@ -750,6 +834,60 @@
         // ------------------------------------------------------------ settings
         function getPath(o, p) { return p.split('.').reduce(function (a, k) { return a == null ? a : a[k]; }, o); }
         function setPath(o, p, v) { var ks = p.split('.'); var last = ks.pop(); ks.forEach(function (k) { o = o[k] = o[k] || {}; }); o[last] = v; }
+
+        // ------------------------------------------------------------ backups
+        function download(name, data) {
+            var blob = new Blob([typeof data === 'string' ? data : JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+        }
+
+        function loadBackups() {
+            var box = el('backupList');
+            return api('backups').then(function (list) {
+                if (!list.length) { box.innerHTML = '<p class="cl-muted">' + e('backups.none') + '</p>'; return; }
+                box.innerHTML = '<table class="cl-table cl-backups"><thead><tr><th>' + e('backups.when') + '</th><th>' + e('backups.kind') + '</th><th>' + e('history.size') + '</th><th></th></tr></thead><tbody>' +
+                    list.map(function (b) {
+                        return '<tr><td>' + esc(fmtDate(b.created)) + '</td><td>' + e('backups.kind.' + b.kind) + '</td><td>' + Math.max(1, Math.round(b.size / 1024)) + ' KB</td>' +
+                            '<td class="cl-backup-actions"><button type="button" class="cl-btn cl-small" data-backup-restore="' + esc(b.name) + '">' + e('backups.restore') + '</button> ' +
+                            '<button type="button" class="cl-btn cl-small" data-backup-download="' + esc(b.name) + '">' + e('backups.download') + '</button> ' +
+                            '<button type="button" class="cl-btn cl-small" data-backup-delete="' + esc(b.name) + '">' + e('backups.delete') + '</button></td></tr>';
+                    }).join('') + '</tbody></table>';
+                Array.prototype.forEach.call(box.querySelectorAll('[data-backup-download]'), function (b) {
+                    b.addEventListener('click', function () {
+                        var name = b.getAttribute('data-backup-download');
+                        api('backups/' + encodeURIComponent(name)).then(function (data) { download(name, data); }).catch(function (err) { alert(err.message); });
+                    });
+                });
+                Array.prototype.forEach.call(box.querySelectorAll('[data-backup-restore]'), function (b) {
+                    b.addEventListener('click', function () {
+                        var name = b.getAttribute('data-backup-restore');
+                        var row = list.filter(function (x) { return x.name === name; })[0];
+                        dialog({ title: t('backups.restoreTitle', { when: fmtDate(row.created) }), body: t('backups.restoreBody'), ok: t('backups.restore'), danger: true }).then(function (r) {
+                            if (!r.ok) return null;
+                            var m = el('backupsMsg');
+                            return api('backups/' + encodeURIComponent(name) + '/restore', 'POST').then(function () {
+                                m.textContent = t('backup.restored'); m.className = 'cl-test-result cl-ok';
+                                state.report = null;
+                                return loadStatus().then(loadSettings).then(loadBackups);
+                            }).catch(function (err) { m.textContent = err.message; m.className = 'cl-test-result cl-error'; });
+                        });
+                    });
+                });
+                Array.prototype.forEach.call(box.querySelectorAll('[data-backup-delete]'), function (b) {
+                    b.addEventListener('click', function () {
+                        var name = b.getAttribute('data-backup-delete');
+                        dialog({ title: t('backups.deleteTitle'), body: '', ok: t('backups.delete'), danger: true }).then(function (r) {
+                            if (!r.ok) return null;
+                            return api('backups/' + encodeURIComponent(name), 'DELETE').then(loadBackups);
+                        }).catch(function (err) { alert(err.message); });
+                    });
+                });
+            }).catch(function (err) { box.innerHTML = '<p class="cl-error">' + esc(err.message) + '</p>'; });
+        }
 
         function loadSettings() {
             api('settings').then(function (r) {

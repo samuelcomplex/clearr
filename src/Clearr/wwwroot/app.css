@@ -13,6 +13,11 @@ a { color: #2bc4a5; text-decoration: none; }
 .nav-link { color: #e1e2e3; padding: 10px 22px; border-left: 3px solid transparent; }
 .nav-link:hover { background: #222; }
 .nav-link.active { border-left-color: #2bc4a5; background: #242424; color: #fff; font-weight: 600; }
+.nav-subs { display: none; flex-direction: column; padding: 2px 0 6px; }
+.nav-subs.open { display: flex; }
+.nav-sub { color: #9a9a9a; padding: 6px 22px 6px 38px; font-size: 14px; border-left: 3px solid transparent; }
+.nav-sub:hover { background: #222; color: #e1e2e3; }
+.nav-sub.active { color: #fff; border-left-color: #2bc4a5; }
 .sidebar-foot { margin-top: auto; padding: 0 18px; display: flex; flex-direction: column; gap: 4px; }
 .mode-badge { display: inline-block; align-self: flex-start; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
 .mode-Off { background: #444; }
@@ -28,6 +33,7 @@ a { color: #2bc4a5; text-decoration: none; }
     .nav-link { padding: 10px 8px; border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
     .nav-link.active { border-bottom-color: #2bc4a5; }
     .sidebar-foot { display: none; }
+    .nav-subs.open { display: none; }
     .content { padding: 16px; }
 }
 

@@ -42,6 +42,10 @@ The first public release.
 - Shows who requested each show, season and movie, in the library, History, notifications and Statistics; optionally waits until the requester has finished it.
 - Optional Jellyseerr/Overseerr connection: removed shows and movies are removed there too, so they can be requested again.
 
+### Settings
+- Split into pages like Sonarr/Radarr: Connections, Cleanup, Keeping, Viewers, Notifications, General (app) and Backup, listed under Settings in the app's sidebar. Each page has **Reset to defaults** (asks first; saving makes a backup first).
+- Stored backups: weekly and before every restore or reset, plus **Backup now**; restore, download or delete them from the Backup page.
+
 ### Help
 - ⓘ icons explain the settings that tend to surprise (modes, the show rules, grace period, limits, free-space target, tags, favourites, dropped-off viewers, ignored users, Seerr requesters, Leaving soon) on hover or tap; long help texts moved into them. Viewer flags explain themselves on hover.
 

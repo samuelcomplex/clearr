@@ -471,3 +471,125 @@ public static class Backup
         return null;
     }
 }
+
+/// <summary>A stored backup: when it was made and why (manual, scheduled, before-restore, before-reset).</summary>
+public sealed record BackupInfo(string Name, string Kind, DateTime Created, long Size);
+
+/// <summary>
+/// Backups kept on the server in &lt;config&gt;/backups, like Sonarr's: one JSON file each (settings and the keep list,
+/// the same file as Download backup). Made by hand, weekly, and automatically before a restore or a reset.
+/// </summary>
+public class BackupStore
+{
+    public const int KeepPerKind = 10;
+    private static readonly string[] Kinds = { "manual", "scheduled", "before-restore", "before-reset" };
+    private static readonly System.Text.RegularExpressions.Regex NamePattern =
+        new(@"^clearr_backup_(manual|scheduled|before-restore|before-reset)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(_\d+)?\.json$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    private readonly object _lock = new();
+    private readonly string _dir;
+    private readonly SettingsStore _settings;
+    private readonly KeepStore _keep;
+    private readonly string _version;
+
+    public BackupStore(ConfigPaths paths, SettingsStore settings, KeepStore keep, string version)
+    {
+        _dir = Path.Combine(paths.Root, "backups");
+        _settings = settings;
+        _keep = keep;
+        _version = version;
+    }
+
+    public static bool IsValidName(string? name) => name != null && NamePattern.IsMatch(name);
+
+    public BackupInfo Create(string kind, DateTime? now = null)
+    {
+        if (!Kinds.Contains(kind))
+        {
+            throw new ArgumentException("Unknown backup kind " + kind);
+        }
+
+        lock (_lock)
+        {
+            Directory.CreateDirectory(_dir);
+            var at = now ?? DateTime.UtcNow;
+            var stem = $"clearr_backup_{kind}_{at.ToString("yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture)}";
+            var name = stem + ".json";
+            for (var i = 2; System.IO.File.Exists(Path.Combine(_dir, name)); i++)
+            {
+                name = $"{stem}_{i}.json";
+            }
+
+            AtomicFile.Write(Path.Combine(_dir, name), Backup.Create(_settings, _keep, _version).ToJsonString(Json.Options));
+            Prune(kind);
+            return List().First(b => b.Name == name);
+        }
+    }
+
+    /// <summary>Makes a scheduled backup when the newest one is older than <paramref name="every"/>. True when it made one.</summary>
+    public bool CreateIfDue(TimeSpan every, DateTime? now = null)
+    {
+        var at = now ?? DateTime.UtcNow;
+        var last = List().Where(b => b.Kind == "scheduled").Select(b => (DateTime?)b.Created).Max();
+        if (last != null && at - last.Value < every)
+        {
+            return false;
+        }
+
+        Create("scheduled", at);
+        return true;
+    }
+
+    public List<BackupInfo> List()
+    {
+        if (!Directory.Exists(_dir))
+        {
+            return new();
+        }
+
+        return Directory.GetFiles(_dir, "clearr_backup_*.json")
+            .Select(Path.GetFileName)
+            .Where(IsValidName)
+            .Select(n => Info(n!))
+            .OrderByDescending(b => b.Created)
+            .ThenByDescending(b => b.Name, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>The file's content, or null when there's no such backup.</summary>
+    public string? Read(string name) =>
+        IsValidName(name) && System.IO.File.Exists(Path.Combine(_dir, name)) ? System.IO.File.ReadAllText(Path.Combine(_dir, name)) : null;
+
+    public bool Delete(string name)
+    {
+        if (!IsValidName(name) || !System.IO.File.Exists(Path.Combine(_dir, name)))
+        {
+            return false;
+        }
+
+        System.IO.File.Delete(Path.Combine(_dir, name));
+        return true;
+    }
+
+    private BackupInfo Info(string name)
+    {
+        var parts = name["clearr_backup_".Length..^".json".Length];
+        var kind = Kinds.OrderByDescending(k => k.Length).First(k => parts.StartsWith(k + "_", StringComparison.Ordinal));
+        var stamp = parts[(kind.Length + 1)..];
+        if (stamp.Length > 19)
+        {
+            stamp = stamp[..19];
+        }
+
+        var created = DateTime.ParseExact(stamp, "yyyy-MM-dd_HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal);
+        return new BackupInfo(name, kind, created, new FileInfo(Path.Combine(_dir, name)).Length);
+    }
+
+    private void Prune(string kind)
+    {
+        foreach (var old in List().Where(b => b.Kind == kind).Skip(KeepPerKind))
+        {
+            System.IO.File.Delete(Path.Combine(_dir, old.Name));
+        }
+    }
+}
