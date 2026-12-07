@@ -348,12 +348,6 @@ for (var i = 0; i < 40 && s2e == null; i++)
     s2e = (await sc.EpisodesAsync(seriesId, default)).FirstOrDefault(e => e.Season == 2 && e.FileId != null);
     if (s2e == null)
     {
-        // Still not linked after 30 s: ask Sonarr for another rescan, as its next scheduled one would.
-        if (i == 10)
-        {
-            await sonarr.PostAsJsonAsync("api/v3/command", new { name = "RescanSeries", seriesId });
-        }
-
         await Task.Delay(3000);
     }
 }

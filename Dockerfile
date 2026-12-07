@@ -13,7 +13,8 @@ RUN dotnet publish src/Clearr/Clearr.csproj -c Release -o /app -p:UseAppHost=fal
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
 # su-exec drops from root to PUID:PGID; tzdata makes TZ work for the daily run time.
 # hadolint ignore=DL3018
-RUN apk add --no-cache su-exec tzdata
+# apk upgrade: the base image can lag behind Alpine's security fixes (the image scan fails on fixable ones).
+RUN apk upgrade --no-cache && apk add --no-cache su-exec tzdata
 WORKDIR /app
 COPY --from=build /app .
 COPY --chmod=755 docker/entrypoint.sh /entrypoint.sh
