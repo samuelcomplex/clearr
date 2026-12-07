@@ -299,12 +299,14 @@ api.MapGet("/report", async (ClearrEngine svc, CancellationToken ct) =>
     }
 });
 
-api.MapPost("/cleanup", async (bool? dryRun, string? scope, ClearrEngine svc, CancellationToken ct) =>
+// confirmed=true: the UI's Preview / "Delete eligible now", whose list the user confirms; only those may remove
+// something bigger than the per-run limit. Scripts using the API get the scheduled runs' strict limit.
+api.MapPost("/cleanup", async (bool? dryRun, string? scope, bool? confirmed, ClearrEngine svc, CancellationToken ct) =>
 {
     var dry = dryRun ?? true;
     try
     {
-        var r = await svc.CleanupAsync(dry, record: !dry, ct, CleanupScopes.Parse(scope));
+        var r = await svc.CleanupAsync(dry, record: !dry, ct, CleanupScopes.Parse(scope), byHand: confirmed == true);
         return r.Error != null ? Results.Json(r, statusCode: 409) : Results.Ok(r);
     }
     catch (Exception ex) when (ex is ApiException or ArgumentException)

@@ -211,12 +211,21 @@ st.MaxDeleteGbPerRun = 12;
 settings.Save(st);
 var run1 = await svc.CleanupAsync(false, true, default);
 Console.WriteLine("  run 1 (12 GB limit):\n    " + string.Join("\n    ", run1.Actions.Select(Line)));
-Expect(run1.Actions.Single(a => a.Title == "Done Show").Action == "Deleted", "Run 1: Done Show deleted (first item always allowed)");
-Expect(run1.Actions.Where(a => a.Title is "Running Show" || a.Title.StartsWith("Finished Movie")).All(a => a.Action == "Skipped" && a.Detail.Contains("limit")), "Run 1: the rest held back by the 12 GB limit");
-Expect(!w.EpisodeFiles.Any(f => f.SeriesId == 1), "Run 1: all Done Show files deleted in Sonarr");
+Expect(run1.Actions.Single(a => a.Title == "Done Show") is { Action: "Skipped" } held && held.Parts.Single().Code == "outcome.overLimit" && w.EpisodeFiles.Any(f => f.SeriesId == 1),
+    "Run 1 (scheduled): Done Show (20 GB, over the 12 GB limit on its own) is held for the user's OK, its files untouched");
+Expect(run1.Actions.Single(a => a.Title == "Running Show").Action == "Deleted" && run1.Actions.Single(a => a.Title.StartsWith("Finished Movie", StringComparison.Ordinal)) is { Action: "Skipped" } lim && lim.Parts.Single().Code == "outcome.limit",
+    "Run 1 (scheduled): what fits is removed (6 GB), the next item waits for a later run");
+Expect(run1.Actions.Where(a => a.Action == "Deleted").Sum(a => a.Bytes) <= 12L * 1024 * 1024 * 1024, "Run 1 (scheduled): never more than the limit");
+var builtHeld = await svc.BuildAsync(default);
+await svc.AddLeavingAsync(builtHeld, default);
+Expect(builtHeld.Report.Leaving.SingleOrDefault(x => x.Title == "Done Show")?.Held?.Code == "outcome.overLimit", "Leaving soon: Done Show is marked as needing the user's OK");
+var run1b = await svc.CleanupAsync(false, true, default, byHand: true);
+Console.WriteLine("  run 1b (by hand, 12 GB limit):\n    " + string.Join("\n    ", run1b.Actions.Select(Line)));
+Expect(run1b.Actions.Single(a => a.Title == "Done Show").Action == "Deleted" && !w.EpisodeFiles.Any(f => f.SeriesId == 1), "Run 1b (Delete eligible now): Done Show is removed once the user confirms, all its files deleted in Sonarr");
+Expect(run1b.Actions.Single(a => a.Title.StartsWith("Finished Movie", StringComparison.Ordinal)).Action == "Skipped", "Run 1b (Delete eligible now): the rest still respects the limit");
 var s1 = w.SonarrSeries[1];
-Expect(s1["monitored"]!.GetValue<bool>() && s1["seasons"]!.AsArray().All(x => !x!["monitored"]!.GetValue<bool>()), "Run 1: Done Show's seasons unmonitored, show itself still monitored");
-Expect(w.JellyfinRefreshes == 1, "Run 1: Jellyfin library refresh requested");
+Expect(s1["monitored"]!.GetValue<bool>() && s1["seasons"]!.AsArray().All(x => !x!["monitored"]!.GetValue<bool>()), "Run 1b: Done Show's seasons unmonitored, show itself still monitored");
+Expect(w.JellyfinRefreshes >= 1, "Runs 1 and 1b: Jellyfin library refresh requested");
 Expect(w.EpisodeFiles.Any(f => f.SeriesId == 5) && w.EpisodeFiles.Any(f => f.SeriesId == 3), "Run 1: New Episode Show and Ended Show untouched");
 
 st = settings.Get();
@@ -236,12 +245,12 @@ Expect(history.GetAll().Count(h => h.Action == "Deleted") == 3, "History: 3 dele
 
 // ---------------------------------------------------------------- notifications and summary
 var ntfy = w.Notifications.Single(n => n.Path == "/ntfy/clearr");
-Expect(ntfy.Headers["Authorization"] == "Bearer tk_123" && ntfy.Headers["Title"].StartsWith("=?UTF-8?B?") && ntfy.Body.Contains("Running Show") && ntfy.Body.Contains("Finished Movie"), "ntfy: one message after the run, with token, title and the removed items");
+Expect(ntfy.Headers["Authorization"] == "Bearer tk_123" && ntfy.Headers["Title"].StartsWith("=?UTF-8?B?") && ntfy.Body.Contains("Finished Movie") && !ntfy.Body.Contains("Running Show"), "ntfy: one message after the run, with token, title and the removed item (only what this run removed)");
 var discord = JsonNode.Parse(w.Notifications.Single(n => n.Path == "/discord").Body)!;
-Expect(discord["content"]!.GetValue<string>().StartsWith("**Clearr removed 2 items") && discord["allowed_mentions"]!["parse"]!.AsArray().Count == 0, "Discord: title and list, no @mentions");
+Expect(discord["content"]!.GetValue<string>().StartsWith("**Clearr removed 1 item") && discord["allowed_mentions"]!["parse"]!.AsArray().Count == 0, "Discord: title and list, no @mentions");
 var hook = JsonNode.Parse(w.Notifications.Single(n => n.Path == "/hook-fail").Body)!;
-Expect(hook["deleted"]!.GetValue<int>() == 2 && hook["items"]!.AsArray().Count >= 2 && hook["bytesFreed"]!.GetValue<long>() > 0, "Webhook: JSON with counts, sizes and items");
-Expect(run2.Error == null && run2.Actions.Count(a => a.Action == "Deleted") == 2, "A failing notification target doesn't affect the run");
+Expect(hook["deleted"]!.GetValue<int>() == 1 && hook["items"]!.AsArray().Count >= 1 && hook["bytesFreed"]!.GetValue<long>() > 0, "Webhook: JSON with counts, sizes and items");
+Expect(run2.Error == null && run2.Actions.Count(a => a.Action == "Deleted") == 1, "A failing notification target doesn't affect the run");
 var probs = new ProblemStore(new ConfigPaths(Path.Combine(Path.GetTempPath(), "clearr-problems-" + Guid.NewGuid().ToString("N")[..8])));
 svc.Problems = probs;
 await svc.TestNotificationsAsync(settings.Get().Notifications, default);

@@ -976,12 +976,12 @@ internal static class SafetyTests
                 }
             }
 
-            // Per-run size limit: more than one item only if they fit together.
+            // Per-run size limit: a scheduled run never removes more than the limit, not even one big item.
             var done = result.Actions.Where(a => a.Action == "Deleted").ToList();
             deletedItems += done.Count;
             deletedMovies += done.Count(a => a.Kind == "Movie");
             listedMovies += result.Actions.Count(a => a.Kind == "Movie" && a.Action == "WouldDelete");
-            if (settings.MaxDeleteGbPerRun > 0 && done.Count > 1 && done.Sum(a => a.Bytes) > settings.MaxDeleteGbPerRun * GB)
+            if (settings.MaxDeleteGbPerRun > 0 && done.Sum(a => a.Bytes) > settings.MaxDeleteGbPerRun * GB)
             {
                 violations.Add($"{tag}: deleted {done.Sum(a => a.Bytes) / GB} GB with a {settings.MaxDeleteGbPerRun} GB limit");
             }

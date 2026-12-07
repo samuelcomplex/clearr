@@ -18,6 +18,7 @@ const answers = {
     leaving: [
       { kind: "Season", id: "se9", showId: "s9", title: "Leaving Show", seasonName: "Season 2", until: "2026-12-05", reason: { code: "reason.grace", args: { until: "2026-12-05" } } },
       { kind: "Movie", id: "m9", title: "Leaving Movie", year: 2018, until: null, reason: { code: "reason.ready", args: { names: "Anna" } } },
+      { kind: "Show", id: "s8", title: "Big Show", until: null, reason: { code: "reason.ready", args: { names: "Anna" } }, held: { code: "outcome.overLimit", args: { gb: 20 } } },
     ],
     generatedAt: "2026-11-26T10:00:00Z", trackedUsers: ["Anna"], sonarrConnected: true, radarrConnected: true, warnings: [], directDelete: false,
     shows: [{ showId: "s1", name: "<img src=x onerror=alert(1)>", status: "Ended", episodeCount: 4, kept: false, managed: true, via: "Sonarr", eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } },
@@ -101,6 +102,7 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   check(box.checked === before && tips.length >= (host === "app" ? 19 : 18) && tips.every((x) => x && !x.startsWith("tip.")) && tips.includes(L["tip.abandoned"]), `${tag}: ⓘ on the settings, translated; tapping one doesn't tick its box`);
   check(seen.shows.text.includes(L["leaving.title"]) && seen.shows.text.includes("Leaving Show – Season 2") && seen.shows.text.includes(L["leaving.after"].replace("{date}", "2026-12-05")) && !seen.shows.text.includes("Leaving Movie")
     && seen.movies.text.includes("Leaving Movie (2018)") && seen.movies.text.includes(L["leaving.next"]) && !seen.movies.text.includes("Leaving Show"), `${tag}: Leaving soon on the Shows and Movies pages, each with its own items and when they go`);
+  check(seen.shows.text.includes(L["leaving.needsOk"]) && seen.shows.text.includes(L["outcome.overLimit"].replace("{gb}", "20")), `${tag}: Leaving soon marks what's bigger than the per-run limit as needing your OK, and says why`);
   const rootKept = [...root.querySelectorAll('.cl-keep[data-id="m2"]')];
   check(seen.movies.text.includes(L["keep.keptBy"].replace("{by}", L["keptBy.Root folder"])) && rootKept.length === 1 && !rootKept[0].disabled && rootKept[0].getAttribute("data-keep") === "true", `${tag}: something kept by its root folder can still get a Keep of its own`);
   {

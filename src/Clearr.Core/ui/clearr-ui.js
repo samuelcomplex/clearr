@@ -509,9 +509,10 @@
             box.innerHTML = '<div class="cl-leaving"><h2>' + e('leaving.title') + ' <span class="cl-muted">(' + items.length + ')</span>' + infoTip('tip.leaving') + '</h2>' +
                 '<table class="cl-table"><tbody>' + items.map(function (x) {
                     var title = x.kind === 'Movie' && x.year ? x.title + ' (' + x.year + ')' : x.title;
-                    var when = x.until ? t('leaving.after', { date: x.until }) : t('leaving.next');
-                    return '<tr><td class="cl-leaving-when">' + esc(when) + '</td><td>' + esc(what({ kind: x.kind, title: title, seasonName: x.seasonName })) + '</td>' +
-                        '<td class="cl-reason">' + esc(x.reason ? msg(x.reason) : '') + '</td>' +
+                    var when = x.held ? t('leaving.needsOk') : x.until ? t('leaving.after', { date: x.until }) : t('leaving.next');
+                    var why = x.held || x.reason;
+                    return '<tr' + (x.held ? ' class="cl-leaving-held"' : '') + '><td class="cl-leaving-when">' + esc(when) + '</td><td>' + esc(what({ kind: x.kind, title: title, seasonName: x.seasonName })) + '</td>' +
+                        '<td class="cl-reason">' + esc(why ? msg(why) : '') + '</td>' +
                         '<td><button type="button" class="cl-keep" data-id="' + esc(x.id) + '" data-kind="' + x.kind.toLowerCase() + '" data-keep="true" title="' + e('keep.keepTitle') + '">' + e('keep.keep') + '</button></td></tr>';
                 }).join('') + '</tbody></table></div>';
         }
@@ -623,19 +624,19 @@
             el('refresh').addEventListener('click', function () { loadStatus().then(loadReport); });
             el('preview').addEventListener('click', function () {
                 var b = this; b.disabled = true;
-                api('cleanup?dryRun=true&scope=' + kind(), 'POST').then(showResult).catch(function (err) { showResult(err.body || { error: err.message }); }).then(function () { b.disabled = false; });
+                api('cleanup?dryRun=true&confirmed=true&scope=' + kind(), 'POST').then(showResult).catch(function (err) { showResult(err.body || { error: err.message }); }).then(function () { b.disabled = false; });
             });
             el('deleteNow').addEventListener('click', function () {
                 if (pageMode() !== 'Delete') return;
                 var b = this, scope = kind(); b.disabled = true;
-                api('cleanup?dryRun=true&scope=' + scope, 'POST').then(function (p) {
+                api('cleanup?dryRun=true&confirmed=true&scope=' + scope, 'POST').then(function (p) {
                     showResult(p);
                     var items = p.actions.filter(function (a) { return a.action === 'WouldDelete'; });
                     if (!items.length) return null;
                     var list = items.slice(0, 25).map(function (a) { return '• ' + what(a) + ' · ' + fmtSize(a.bytes); }).join('\n');
                     if (items.length > 25) list += '\n' + t('confirm.more', { count: items.length - 25 });
                     if (!confirm(t('confirm.title', { count: items.length, size: fmtSize(p.totalBytes) }) + '\n\n' + list + '\n\n' + t('confirm.cannotUndo'))) return null;
-                    return api('cleanup?dryRun=false&scope=' + scope, 'POST').then(function (res) { showResult(res); return loadReport(); });
+                    return api('cleanup?dryRun=false&confirmed=true&scope=' + scope, 'POST').then(function (res) { showResult(res); return loadReport(); });
                 }).catch(function (err) { showResult(err.body || { error: err.message }); }).then(function () { b.disabled = false; });
             });
 

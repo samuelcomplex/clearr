@@ -204,6 +204,7 @@
   "outcome.noFilesSonarr": "Inga filer i Sonarr",
   "outcome.unseen": "Sonarr har {files} filer i säsong {season} men Jellyfin listar bara {known} avsnitt; väntar på att Jellyfin hinner ikapp",
   "outcome.limit": "Gränsen på {gb} GB per körning är nådd; hanteras vid en senare körning",
+  "outcome.overLimit": "Ensamt större än gränsen på {gb} GB; behöver ditt OK (\"Radera det som är klart nu\")",
   "outcome.stoppedShows": "Stoppad: rensningsläget för serier ändrades till {mode} under körningen",
   "outcome.stoppedMovies": "Stoppad: rensningsläget för filmer ändrades till {mode} under körningen",
   "outcome.viaJellyfin": "skulle tas bort via Jellyfin (hanteras inte av Sonarr/Radarr)",
@@ -320,7 +321,7 @@
   "tip.protectLatest": "För en serie som fortfarande sänds tas den senaste säsongen aldrig bort, även om alla har sett den, så att den finns kvar när nästa avsnitt kommer.",
   "tip.includeSpecials": "Behandla specialavsnitt (säsong 0) som vilken säsong som helst. När det är av ignoreras de: de håller aldrig tillbaka något och tas aldrig bort.",
   "tip.grace": "Räknas från när den sista tittaren blev klar, inte från när Clearr märkte det. Ger alla tid att se om eller trycka Behåll, och är det som gör att saker syns ett tag i samlingen med det som snart försvinner.",
-  "tip.maxGb": "Det som går över gränsen väntar till nästa körning. Det första objektet i en körning tillåts alltid, även om det ensamt är större än gränsen. Bara det en körning faktiskt tar bort räknas. 0 = ingen gräns.",
+  "tip.maxGb": "Det mesta en schemalagd körning tar bort. Det som går över gränsen väntar till nästa körning. Något som ensamt är större än gränsen tas aldrig bort automatiskt: det visas under Lämnar snart som \"Behöver ditt OK\", och \"Radera det som är klart nu\" tar bort det när du bekräftar. Bara det en körning faktiskt tar bort räknas. 0 = ingen gräns.",
   "tip.freeSpace": "0 = av: allt färdigsett tas bort. Annars tar Clearr bara bort från en disk med mindre ledigt utrymme än så, med början i det som blev färdigsett för längst sedan, och slutar när disken är över gränsen igen. Diskar med tillräckligt utrymme lämnas ifred. Ledigt utrymme är det Sonarr och Radarr rapporterar; sådant på en disk de inte listar behålls.",
   "tip.refreshJellyfin": "Ber Jellyfin söka igenom biblioteket efter en rensning, så att borttagna saker försvinner direkt i stället för vid nästa genomsökning.",
   "tip.keepTags": "Sådant med någon av de här taggarna i Jellyfin, Sonarr eller Radarr tas aldrig bort. Skilj flera åt med komma, till exempel keep, 4k; mellanslag och versaler spelar ingen roll. Behåll-knapparna lägger till och tar bort den första taggen i Sonarr/Radarr; sådant som behålls av en annan tagg visar vilken, och den taggen måste tas bort i Sonarr/Radarr.",
@@ -386,5 +387,6 @@
   "leaving.title": "Lämnar snart",
   "leaving.after": "Efter {date}",
   "leaving.next": "Nästa städning",
-  "tip.leaving": "Allt här kommer att tas bort: vid nästa städning, eller vid första städningen efter att väntetiden har gått ut. Tryck Behåll för att spara det."
+  "tip.leaving": "Allt här kommer att tas bort: vid nästa städning, eller vid första städningen efter att väntetiden har gått ut. Tryck Behåll för att spara det.",
+  "leaving.needsOk": "Behöver ditt OK"
 }

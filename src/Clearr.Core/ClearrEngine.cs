@@ -324,13 +324,16 @@ public sealed class ClearrEngine : IDisposable
     /// <summary>
     /// Previews (dryRun) or carries out a cleanup of shows, movies or both.
     /// In a real run each kind follows its own mode: Delete is removed, Dry run is only listed, Off is left out.
+    /// <paramref name="byHand"/>: started from the UI (Preview / "Delete eligible now", whose list the user confirms).
+    /// Only then may an item that's bigger than the per-run size limit on its own be removed; a scheduled run
+    /// holds it back for the user's OK.
     /// </summary>
-    public async Task<CleanupResult> CleanupAsync(bool dryRun, bool record, CancellationToken ct, CleanupScope scope = CleanupScope.All)
+    public async Task<CleanupResult> CleanupAsync(bool dryRun, bool record, CancellationToken ct, CleanupScope scope = CleanupScope.All, bool byHand = false)
     {
         CleanupResult result;
         try
         {
-            result = await RunCleanupAsync(dryRun, record, scope, ct);
+            result = await RunCleanupAsync(dryRun, record, scope, byHand, ct);
         }
         catch (Exception ex) when (record && ex is not OperationCanceledException)
         {
@@ -391,7 +394,14 @@ public sealed class ClearrEngine : IDisposable
         // Jellyfin lists what was just removed until its next library scan; that isn't leaving any more.
         var removed = LeavingSoon.Removed(History().Where(a => a.Date > DateTime.UtcNow.AddDays(-7)));
         built.Report.Leaving = entries.Where(x => !removed.Contains(LeavingSoon.Key(x))).ToList();
+        var overLimit = _overLimit;
+        foreach (var x in built.Report.Leaving.Where(x => overLimit.Contains(LeavingSoon.Key(x))))
+        {
+            x.Held = new Msg("outcome.overLimit", new() { ["gb"] = s.MaxDeleteGbPerRun });
+        }
     }
+
+    private HashSet<(string Kind, string Title, string? Season)> _overLimit = new();
 
     private List<string>? _leaving;
     private Dictionary<string, string> _leavingSeasonShows = new(StringComparer.OrdinalIgnoreCase);
@@ -576,7 +586,7 @@ public sealed class ClearrEngine : IDisposable
         }
     }
 
-    private async Task<CleanupResult> RunCleanupAsync(bool dryRun, bool record, CleanupScope scope, CancellationToken ct)
+    private async Task<CleanupResult> RunCleanupAsync(bool dryRun, bool record, CleanupScope scope, bool byHand, CancellationToken ct)
     {
         await _gate.WaitAsync(ct);
         try
@@ -660,6 +670,7 @@ public sealed class ClearrEngine : IDisposable
             var sonarr = s.Sonarr.IsConfigured ? new SonarrClient(Http(), s.Sonarr, _log) : null;
             var radarr = s.Radarr.IsConfigured ? new RadarrClient(Http(), s.Radarr, _log) : null;
             var cap = s.MaxDeleteGbPerRun > 0 ? s.MaxDeleteGbPerRun * 1024L * 1024L * 1024L : long.MaxValue;
+            var heldOverLimit = new HashSet<(string Kind, string Title, string? Season)>();
 
             // Free-space target: only clean up drives that need it, oldest-finished first.
             var target = s.FreeSpaceTargetGb > 0 ? s.FreeSpaceTargetGb * 1024L * 1024L * 1024L : 0;
@@ -850,7 +861,18 @@ public sealed class ClearrEngine : IDisposable
                             }
                         }
 
-                        if (planned > 0 && planned + entry.Bytes > cap)
+                        // The per-run limit is strict: something bigger than it on its own waits for the user's OK
+                        // ("Delete eligible now", whose list they confirm), and nothing else may push a run past it.
+                        var overLimit = entry.Bytes > cap;
+                        if (overLimit && !byHand)
+                        {
+                            Skip(entry, new Msg("outcome.overLimit", new() { ["gb"] = s.MaxDeleteGbPerRun }));
+                            heldOverLimit.Add((entry.Kind, entry.Title, string.IsNullOrEmpty(entry.SeasonName) ? null : entry.SeasonName));
+                            result.Actions.Add(entry);
+                            continue;
+                        }
+
+                        if (!overLimit && planned + entry.Bytes > cap)
                         {
                             Skip(entry, new Msg("outcome.limit", new() { ["gb"] = s.MaxDeleteGbPerRun }));
                             result.Actions.Add(entry);
@@ -941,6 +963,12 @@ public sealed class ClearrEngine : IDisposable
             if (failedItems.Count > 0 && !dryRun)
             {
                 Problem("problem.itemsFailed", new() { ["count"] = failedItems.Count, ["first"] = failedItems[0].SeasonName is { Length: > 0 } sn ? failedItems[0].Title + " – " + sn : failedItems[0].Title });
+            }
+
+            if (record && !byHand)
+            {
+                // What a scheduled run held back for being bigger than the limit, for the Leaving soon list.
+                _overLimit = _overLimit.Where(x => !InScope(x.Kind == "Movie" ? CleanupScope.Movies : CleanupScope.Shows)).Concat(heldOverLimit).ToHashSet();
             }
 
             if (record && s.LeavingSoonCollection)
@@ -1180,6 +1208,9 @@ public sealed class LeavingEntry
     public string? Via { get; set; }
 
     public List<RequestReport> RequestedBy { get; set; } = new();
+
+    /// <summary>Why the scheduled runs hold it back (bigger than the per-run limit: it needs the user's OK).</summary>
+    public Msg? Held { get; set; }
 }
 
 public static class LeavingSoon

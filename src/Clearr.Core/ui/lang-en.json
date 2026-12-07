@@ -204,6 +204,7 @@
   "outcome.noFilesSonarr": "No files in Sonarr",
   "outcome.unseen": "Sonarr has {files} files in season {season} but Jellyfin only lists {known} episodes; waiting for Jellyfin to catch up",
   "outcome.limit": "Per-run limit of {gb} GB reached; will be handled on a later run",
+  "outcome.overLimit": "Bigger than the {gb} GB limit on its own; needs your OK (\"Delete eligible now\")",
   "outcome.stoppedShows": "Stopped: the cleanup mode for shows was changed to {mode} during the run",
   "outcome.stoppedMovies": "Stopped: the cleanup mode for movies was changed to {mode} during the run",
   "outcome.viaJellyfin": "would be removed through Jellyfin (not managed by Sonarr/Radarr)",
@@ -320,7 +321,7 @@
   "tip.protectLatest": "For a show that's still airing, the newest season is never removed, even if everyone has watched it, so it's there when the next episodes arrive.",
   "tip.includeSpecials": "Treat Specials (season 0) like any other season. When off, specials are ignored: they never hold anything back and are never removed.",
   "tip.grace": "Counted from when the last viewer finished, not from when Clearr noticed. Gives everyone time to rewatch or press Keep, and is what keeps things in the Leaving soon collection for a while.",
-  "tip.maxGb": "Anything over the limit waits for the next run. The first item of a run is always allowed, even if it's bigger than the limit on its own. Only what a run actually removes counts. 0 = no limit.",
+  "tip.maxGb": "The most a scheduled run removes. Anything over the limit waits for the next run. Something bigger than the limit on its own is never removed automatically: it shows in Leaving soon as \"Needs your OK\", and \"Delete eligible now\" removes it once you confirm. Only what a run actually removes counts. 0 = no limit.",
   "tip.freeSpace": "0 = off: everything finished is removed. Otherwise Clearr only removes from a drive with less free space than this, starting with what was finished longest ago, and stops once the drive is back above it. Drives with enough room are left alone. Free space is what Sonarr and Radarr report; items on a drive they don't list are kept.",
   "tip.refreshJellyfin": "Asks Jellyfin to rescan after a cleanup, so removed items disappear from it straight away instead of at its next scan.",
   "tip.keepTags": "Items with any of these tags in Jellyfin, Sonarr or Radarr are never removed. Separate several with commas, such as keep, 4k; spaces and case don't matter. The Keep buttons add and remove the first tag in Sonarr/Radarr; items kept by another tag show which one, and that tag has to be removed in Sonarr/Radarr.",
@@ -386,5 +387,6 @@
   "leaving.title": "Leaving soon",
   "leaving.after": "After {date}",
   "leaving.next": "Next cleanup",
-  "tip.leaving": "Everything here will be removed: at the next cleanup, or at the first cleanup after its grace period ends. Press Keep to save it."
+  "tip.leaving": "Everything here will be removed: at the next cleanup, or at the first cleanup after its grace period ends. Press Keep to save it.",
+  "leaving.needsOk": "Needs your OK"
 }

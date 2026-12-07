@@ -162,6 +162,9 @@
 .clearr .cl-leaving h2 { font-size: 1.05em; margin: 0 0 6px; }
 .clearr .cl-leaving .cl-table td { vertical-align: middle; }
 .clearr .cl-leaving-when { white-space: nowrap; font-weight: 600; }
+.clearr .cl-leaving-held .cl-leaving-when { color: var(--cl-orange); }
+/* Its reason says what to do, so it stays visible on a phone too. */
+.clearr .cl-leaving-held .cl-reason { display: table-cell !important; }
 @media (max-width: 760px) {
     .clearr .cl-leaving .cl-reason { display: none; }
 }

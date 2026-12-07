@@ -16,7 +16,7 @@ The first public release.
 
 ### Safety
 - Nothing is removed unless the mode is Delete, enforced by the server and **checked again before every item**: switching away from Delete during a run stops it.
-- Preview with sizes, a per-run size limit, unmonitor-before-delete, and a guard against files Jellyfin hasn't seen yet.
+- Preview with sizes, a strict per-run size limit (something bigger than the limit on its own is never removed automatically; it waits in Leaving soon for your OK through "Delete eligible now"), unmonitor-before-delete, and a guard against files Jellyfin hasn't seen yet.
 - Tested against hundreds of randomly generated libraries, compared with an independent re-implementation of the rules.
 
 ### Security
