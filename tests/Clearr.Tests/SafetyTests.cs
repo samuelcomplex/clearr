@@ -368,6 +368,14 @@ internal static class SafetyTests
         await envl.Engine.CleanupAsync(false, true, default);
         var leaving = bl.World.Collections["old"].Items;
         Expect(leaving.SetEquals(new[] { soon.Id, soonMovie.Id }) && bl.World.Collections.Count == 1, "Leaving soon: the collection holds what waits for its grace period; removed, kept and unfinished items are taken out");
+        // The same list on the Shows and Movies pages: what waits for its grace period, with the day it ends.
+        var builtL = await envl.Engine.BuildAsync(default);
+        await envl.Engine.AddLeavingAsync(builtL, default);
+        var listed = builtL.Report.Leaving;
+        Expect(builtL.Report.GraceDays == 7 && listed.Select(x => x.Id).ToHashSet().SetEquals(new[] { soon.Id, soonMovie.Id })
+            && listed.All(x => DateTime.TryParse(x.Until, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal, out var until)
+                && until.Date > DateTime.UtcNow.Date.AddDays(4) && until.Date <= DateTime.UtcNow.Date.AddDays(7) && x.Reason?.Code == "reason.grace"),
+            "Leaving soon section: lists what waits for its grace period with the day it ends (kept, unfinished and removed items aren't listed)");
         var leaveOff = envl.Settings.Get();
         leaveOff.MoviesMode = CleanupMode.DryRun;
         envl.Settings.Save(leaveOff);
@@ -390,6 +398,9 @@ internal static class SafetyTests
         var envlf = await Env.StartAsync(blf.World, new ClearrSettings { ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Delete, GraceDays = 7, FreeSpaceTargetGb = 100, LeavingSoonCollection = true });
         await envlf.Engine.CleanupAsync(false, true, default);
         Expect(blf.World.Collections.Values.Single().Items.SetEquals(new[] { shortShow.Id }), "Leaving soon with a free-space target: only items on a drive short of space are listed");
+        var builtF = await envlf.Engine.BuildAsync(default);
+        await envlf.Engine.AddLeavingAsync(builtF, default);
+        Expect(builtF.Report.Leaving.Select(x => x.Id).SequenceEqual(new[] { shortShow.Id }), "Leaving soon section with a free-space target: only items on a drive short of space are listed");
         blf.World.Disks[0] = ("/data", 300L * GB);
         await envlf.Engine.CleanupAsync(false, true, default);
         Expect(blf.World.Collections.Values.Single().Items.Count == 0, "Leaving soon with a free-space target: once the drive has room again, the collection empties");

@@ -382,5 +382,9 @@
   "backups.restoreTitle": "Återställa säkerhetskopian från {when}?",
   "backups.restoreBody": "Dina inställningar och behåll-listan ersätts med dem i säkerhetskopian. En säkerhetskopia av det du har nu görs först. Lösenordet till gränssnittet är oförändrat.",
   "backups.deleteTitle": "Radera säkerhetskopian? Det går inte att ångra.",
-  "backup.fileTitle": "Fil"
+  "backup.fileTitle": "Fil",
+  "leaving.title": "Lämnar snart",
+  "leaving.after": "Efter {date}",
+  "leaving.next": "Nästa städning",
+  "tip.leaving": "Allt här kommer att tas bort: vid nästa städning, eller vid första städningen efter att väntetiden har gått ut. Tryck Behåll för att spara det."
 }

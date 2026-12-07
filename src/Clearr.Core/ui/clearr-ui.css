@@ -156,3 +156,12 @@
 .clearr .cl-backup-actions { white-space: nowrap; text-align: right; }
 .clearr .cl-subnav.cl-subnav-sidebar { display: none; }
 @media (max-width: 760px) { .clearr .cl-subnav.cl-subnav-sidebar { display: flex; } }
+
+/* Leaving soon: what's on its way out on this page, above the list. */
+.clearr .cl-leaving { border: 1px solid var(--cl-orange); border-radius: 8px; padding: 10px 14px; margin: 10px 0 14px; background: rgba(255, 152, 0, 0.06); }
+.clearr .cl-leaving h2 { font-size: 1.05em; margin: 0 0 6px; }
+.clearr .cl-leaving .cl-table td { vertical-align: middle; }
+.clearr .cl-leaving-when { white-space: nowrap; font-weight: 600; }
+@media (max-width: 760px) {
+    .clearr .cl-leaving .cl-reason { display: none; }
+}

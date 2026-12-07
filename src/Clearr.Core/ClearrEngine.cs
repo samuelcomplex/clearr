@@ -352,6 +352,47 @@ public sealed class ClearrEngine : IDisposable
         return result;
     }
 
+    /// <summary>
+    /// Fills the report's Leaving soon list (shown at the top of the Shows and Movies pages when there's a grace period).
+    /// With a free-space target, only what sits on a drive that's short of space is leaving.
+    /// </summary>
+    public async Task AddLeavingAsync(Built built, CancellationToken ct)
+    {
+        var s = _settings();
+        built.Report.GraceDays = Math.Max(0, s.GraceDays);
+        var entries = LeavingSoon.Entries(built.Report, s);
+        if (s.FreeSpaceTargetGb > 0 && entries.Count > 0)
+        {
+            var target = s.FreeSpaceTargetGb * 1024L * 1024L * 1024L;
+            var drives = new List<Drive>();
+            foreach (var client in new ArrClientBase?[] { s.Sonarr.IsConfigured ? new SonarrClient(Http(), s.Sonarr, _log) : null, s.Radarr.IsConfigured ? new RadarrClient(Http(), s.Radarr, _log) : null })
+            {
+                if (client == null)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    drives.AddRange((await client.DiskSpaceAsync(ct)).Where(x => !drives.Any(d => string.Equals(d.Path, x.Path, StringComparison.OrdinalIgnoreCase))).Select(x => new Drive(x.Path, x.Free)));
+                }
+                catch (ApiException ex)
+                {
+                    _log.LogWarning("Free space not available: {Message}", ex.Message);
+                }
+            }
+
+            var lib = built.Lib;
+            var roots = lib.Shows.Select(x => (x.Id, x.ArrRootFolder)).Concat(lib.Movies.Select(x => (x.Id, x.ArrRootFolder)))
+                .GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First().ArrRootFolder, StringComparer.OrdinalIgnoreCase);
+            entries = entries.Where(x => roots.TryGetValue(x.ShowId ?? x.Id, out var root) && DriveFor(root, drives) is Drive d && d.Free < target).ToList();
+        }
+
+        // Jellyfin lists what was just removed until its next library scan; that isn't leaving any more.
+        var removed = LeavingSoon.Removed(History().Where(a => a.Date > DateTime.UtcNow.AddDays(-7)));
+        built.Report.Leaving = entries.Where(x => !removed.Contains(LeavingSoon.Key(x))).ToList();
+    }
+
     private List<string>? _leaving;
     private Dictionary<string, string> _leavingSeasonShows = new(StringComparer.OrdinalIgnoreCase);
     private bool _collectionsRefuseSeasons;
@@ -1114,53 +1155,99 @@ public static class RootFolders
 }
 
 /// <summary>What goes in the Leaving soon collection.</summary>
+/// <summary>Something on its way out, for the Leaving soon section and collection.</summary>
+public sealed class LeavingEntry
+{
+    /// <summary>Show, Season or Movie.</summary>
+    public string Kind { get; set; } = "";
+
+    public string Id { get; set; } = "";
+
+    /// <summary>For a season: its show.</summary>
+    public string? ShowId { get; set; }
+
+    public string Title { get; set; } = "";
+
+    public string? SeasonName { get; set; }
+
+    public int? Year { get; set; }
+
+    /// <summary>The last day of its grace period (yyyy-MM-dd); null when it goes at the next cleanup.</summary>
+    public string? Until { get; set; }
+
+    public Msg? Reason { get; set; }
+
+    public string? Via { get; set; }
+
+    public List<RequestReport> RequestedBy { get; set; } = new();
+}
+
 public static class LeavingSoon
 {
     /// <summary>
     /// Items in a kind that's in Delete mode, that will be removed once their grace period ends, or that are
-    /// ready now but weren't removed this run (the size limit, say). Whole shows when Clearr would remove the whole show,
-    /// otherwise their seasons. Items removed in this run are left out.
-    /// With a free-space target, <paramref name="needsSpace"/> says whether an item's root folder is on a drive that's
-    /// below the target (after this run's removals); items elsewhere aren't leaving, so they're left out too.
+    /// ready now. Whole shows when Clearr would remove the whole show, otherwise their seasons.
+    /// Soonest first: what goes at the next cleanup, then by the end of the grace period.
     /// </summary>
-    public static List<string> Items(WatchReport report, ClearrSettings s, IEnumerable<HistoryEntry> actions, Func<string, bool>? needsSpace = null)
+    public static List<LeavingEntry> Entries(WatchReport report, ClearrSettings s)
     {
         static bool Leaving(bool eligible, Msg? reason) => eligible || reason?.Code == "reason.grace";
-        bool Room(string id) => needsSpace == null || needsSpace(id);
-        var removed = actions.Where(a => a.Action == "Deleted").Select(a => (a.Kind, a.Title, a.SeasonName)).ToHashSet();
-        var ids = new List<string>();
+        static string? Until(bool eligible, Msg? reason) => eligible ? null : reason?.Args.TryGetValue("until", out var u) == true ? u?.ToString() : null;
+        var list = new List<LeavingEntry>();
         if (s.ShowsMode == CleanupMode.Delete)
         {
-            foreach (var show in report.Shows.Where(x => x.Via != null && !x.Kept && Room(x.ShowId)))
+            foreach (var show in report.Shows.Where(x => x.Via != null && !x.Kept))
             {
                 if (s.DeleteShows && Leaving(show.Eligible, show.ReasonMsg))
                 {
-                    if (!removed.Contains(("Show", show.Name, null)))
-                    {
-                        ids.Add(show.ShowId);
-                    }
-
+                    list.Add(new LeavingEntry { Kind = "Show", Id = show.ShowId, Title = show.Name, Until = Until(show.Eligible, show.ReasonMsg), Reason = show.ReasonMsg, Via = show.Via, RequestedBy = show.RequestedBy });
                     continue;
                 }
 
                 if (s.DeleteSeasons)
                 {
-                    ids.AddRange(show.Seasons
-                        .Where(x => x.Number.HasValue && !x.Kept && Leaving(x.Eligible, x.ReasonMsg) && !removed.Contains(("Season", show.Name, x.Name)))
-                        .Select(x => x.SeasonId)
-                        .Where(id => !id.Contains(':', StringComparison.Ordinal))); // seasons Jellyfin has no item for
+                    list.AddRange(show.Seasons
+                        .Where(x => x.Number.HasValue && !x.Kept && Leaving(x.Eligible, x.ReasonMsg))
+                        .Select(x => new LeavingEntry { Kind = "Season", Id = x.SeasonId, ShowId = show.ShowId, Title = show.Name, SeasonName = x.Name, Until = Until(x.Eligible, x.ReasonMsg), Reason = x.ReasonMsg, Via = show.Via, RequestedBy = x.RequestedBy }));
                 }
             }
         }
 
         if (s.MoviesMode == CleanupMode.Delete)
         {
-            ids.AddRange(report.Movies
-                .Where(m => m.Via != null && !m.Kept && Room(m.MovieId) && Leaving(m.Eligible, m.ReasonMsg)
-                    && !removed.Contains(("Movie", m.Name + (m.Year.HasValue ? $" ({m.Year})" : ""), null)))
-                .Select(m => m.MovieId));
+            list.AddRange(report.Movies
+                .Where(m => m.Via != null && !m.Kept && Leaving(m.Eligible, m.ReasonMsg))
+                .Select(m => new LeavingEntry { Kind = "Movie", Id = m.MovieId, Title = m.Name, Year = m.Year, Until = Until(m.Eligible, m.ReasonMsg), Reason = m.ReasonMsg, Via = m.Via, RequestedBy = m.RequestedBy }));
         }
 
-        return ids.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return list.OrderBy(x => x.Until ?? "").ThenBy(x => x.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.SeasonName, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>What history calls an item (movies carry their year in the title).</summary>
+    public static (string Kind, string Title, string? Season) Key(LeavingEntry x) => x.Kind switch
+    {
+        "Movie" => ("Movie", x.Title + (x.Year.HasValue ? $" ({x.Year})" : ""), null),
+        "Season" => ("Season", x.Title, x.SeasonName),
+        _ => ("Show", x.Title, null),
+    };
+
+    public static HashSet<(string Kind, string Title, string? Season)> Removed(IEnumerable<HistoryEntry> actions) =>
+        actions.Where(a => a.Action == "Deleted").Select(a => (a.Kind, a.Title, a.SeasonName)).ToHashSet();
+
+    /// <summary>
+    /// The Jellyfin ids for the Leaving soon collection: <see cref="Entries"/>, minus what this run removed and seasons
+    /// Jellyfin has no item for. With a free-space target, <paramref name="needsSpace"/> says whether an item's root
+    /// folder is on a drive that's below the target (after this run's removals); items elsewhere aren't leaving.
+    /// </summary>
+    public static List<string> Items(WatchReport report, ClearrSettings s, IEnumerable<HistoryEntry> actions, Func<string, bool>? needsSpace = null)
+    {
+        var removed = Removed(actions);
+        return Entries(report, s)
+            .Where(x => needsSpace == null || needsSpace(x.ShowId ?? x.Id))
+            .Where(x => !removed.Contains(Key(x)))
+            .Where(x => x.Kind != "Season" || !x.Id.Contains(':', StringComparison.Ordinal)) // seasons Jellyfin has no item for
+            .Select(x => x.Id)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 }

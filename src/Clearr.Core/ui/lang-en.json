@@ -382,5 +382,9 @@
   "backups.restoreTitle": "Restore the backup from {when}?",
   "backups.restoreBody": "Your settings and Keep list are replaced with the ones in this backup. A backup of what you have now is made first. The UI password stays as it is.",
   "backups.deleteTitle": "Delete this backup? This can't be undone.",
-  "backup.fileTitle": "Backup file"
+  "backup.fileTitle": "Backup file",
+  "leaving.title": "Leaving soon",
+  "leaving.after": "After {date}",
+  "leaving.next": "Next cleanup",
+  "tip.leaving": "Everything here will be removed: at the next cleanup, or at the first cleanup after its grace period ends. Press Keep to save it."
 }

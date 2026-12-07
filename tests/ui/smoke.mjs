@@ -14,6 +14,11 @@ const user = (status, extra = {}) => ({ userId: "u1", userName: "Anna <b>", stat
 const answers = {
   status: { version: "0.2.0", configured: true, showsMode: "DryRun", moviesMode: "Delete", passwordRequired: false, authenticated: true, nextShowsRun: "2026-11-27T04:00:00", nextMoviesRun: null, language: "", notice: { code: "notice.upgraded", args: { from: 1, to: 2, file: "settings.v1.bak.json" } }, problems: [{ at: "2026-11-29T04:00:00Z", firstAt: "2026-11-28T04:00:00Z", count: 2, message: { code: "problem.runFailed", args: { scope: { code: "scope.movies", args: {} }, error: "Radarr: can't connect <b>x</b>" } } }], https: { active: false } },
   report: {
+    graceDays: 7,
+    leaving: [
+      { kind: "Season", id: "se9", showId: "s9", title: "Leaving Show", seasonName: "Season 2", until: "2026-12-05", reason: { code: "reason.grace", args: { until: "2026-12-05" } } },
+      { kind: "Movie", id: "m9", title: "Leaving Movie", year: 2018, until: null, reason: { code: "reason.ready", args: { names: "Anna" } } },
+    ],
     generatedAt: "2026-11-26T10:00:00Z", trackedUsers: ["Anna"], sonarrConnected: true, radarrConnected: true, warnings: [], directDelete: false,
     shows: [{ showId: "s1", name: "<img src=x onerror=alert(1)>", status: "Ended", episodeCount: 4, kept: false, managed: true, via: "Sonarr", eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } },
       users: [user("Finished")], seasons: [{ seasonId: "se1", number: 1, name: "Season 1", episodeCount: 4, kept: false, eligible: true, reason: "Finished by Anna", reasonMsg: { code: "reason.ready", args: { names: "Anna" } }, users: [user("Finished")] }] }],
@@ -94,8 +99,24 @@ for (const [host, lang, jf, expect] of [["app", "en-US", null, "en"], ["plugin",
   box.closest("label").querySelector(".cl-info").dispatchEvent(new w.MouseEvent("click", { bubbles: true, cancelable: true }));
   const tips = [...root.querySelectorAll(".cl-info")].map((x) => x.getAttribute("data-tip"));
   check(box.checked === before && tips.length >= (host === "app" ? 19 : 18) && tips.every((x) => x && !x.startsWith("tip.")) && tips.includes(L["tip.abandoned"]), `${tag}: ⓘ on the settings, translated; tapping one doesn't tick its box`);
+  check(seen.shows.text.includes(L["leaving.title"]) && seen.shows.text.includes("Leaving Show – Season 2") && seen.shows.text.includes(L["leaving.after"].replace("{date}", "2026-12-05")) && !seen.shows.text.includes("Leaving Movie")
+    && seen.movies.text.includes("Leaving Movie (2018)") && seen.movies.text.includes(L["leaving.next"]) && !seen.movies.text.includes("Leaving Show"), `${tag}: Leaving soon on the Shows and Movies pages, each with its own items and when they go`);
   const rootKept = [...root.querySelectorAll('.cl-keep[data-id="m2"]')];
   check(seen.movies.text.includes(L["keep.keptBy"].replace("{by}", L["keptBy.Root folder"])) && rootKept.length === 1 && !rootKept[0].disabled && rootKept[0].getAttribute("data-keep") === "true", `${tag}: something kept by its root folder can still get a Keep of its own`);
+  {
+    mounted.show("shows");
+    answers.report.graceDays = 0;
+    root.querySelector("[data-el=refresh]").click();
+    await new Promise((r) => setTimeout(r, 30));
+    const hiddenWithoutGrace = !root.querySelector(".cl-leaving");
+    answers.report.graceDays = 7;
+    root.querySelector("[data-el=refresh]").click();
+    await new Promise((r) => setTimeout(r, 30));
+    const keepBtn = root.querySelector('[data-el=leaving] .cl-keep[data-id="se9"]');
+    keepBtn.click();
+    await new Promise((r) => setTimeout(r, 30));
+    check(hiddenWithoutGrace && keepBtn.getAttribute("data-kind") === "season" && calls.includes("keep"), `${tag}: Leaving soon is hidden without a grace period, and Keep works from it`);
+  }
   mounted.show("movies");
   await new Promise((r) => setTimeout(r, 20));
   const tick = () => new Promise((r) => setTimeout(r, 20));

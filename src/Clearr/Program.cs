@@ -289,8 +289,9 @@ api.MapGet("/report", async (ClearrEngine svc, CancellationToken ct) =>
 {
     try
     {
-        var (_, report, _, _) = await svc.BuildAsync(ct);
-        return Results.Ok(report);
+        var built = await svc.BuildAsync(ct);
+        await svc.AddLeavingAsync(built, ct);
+        return Results.Ok(built.Report);
     }
     catch (Exception ex) when (ex is ApiException or ArgumentException)
     {

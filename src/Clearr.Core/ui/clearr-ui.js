@@ -134,6 +134,7 @@
             '  <div class="cl-note" data-el="modeNote"></div>' +
             '  <div class="cl-result cl-hidden" data-el="result"></div>' +
             '  <div data-el="warnings"></div>' +
+            '  <div data-el="leaving"></div>' +
             '  <div class="cl-muted cl-summary" data-el="summary"></div>' +
             '  <div data-el="list"></div>' +
             '</section>' +
@@ -495,8 +496,24 @@
                 }).map(movieCard).join('');
             }
 
+            renderLeaving(r, shows);
             el('list').innerHTML = html || '<p class="cl-muted">' + e('library.nothingMatches') + '</p>';
             bindList();
+        }
+
+        // What's on its way out on this page, soonest first: shown while there's a grace period, so it can be kept in time.
+        function renderLeaving(r, shows) {
+            var box = el('leaving');
+            var items = (r.leaving || []).filter(function (x) { return shows ? x.kind !== 'Movie' : x.kind === 'Movie'; });
+            if (!r.graceDays || !items.length) { box.innerHTML = ''; return; }
+            box.innerHTML = '<div class="cl-leaving"><h2>' + e('leaving.title') + ' <span class="cl-muted">(' + items.length + ')</span>' + infoTip('tip.leaving') + '</h2>' +
+                '<table class="cl-table"><tbody>' + items.map(function (x) {
+                    var title = x.kind === 'Movie' && x.year ? x.title + ' (' + x.year + ')' : x.title;
+                    var when = x.until ? t('leaving.after', { date: x.until }) : t('leaving.next');
+                    return '<tr><td class="cl-leaving-when">' + esc(when) + '</td><td>' + esc(what({ kind: x.kind, title: title, seasonName: x.seasonName })) + '</td>' +
+                        '<td class="cl-reason">' + esc(x.reason ? msg(x.reason) : '') + '</td>' +
+                        '<td><button type="button" class="cl-keep" data-id="' + esc(x.id) + '" data-kind="' + x.kind.toLowerCase() + '" data-keep="true" title="' + e('keep.keepTitle') + '">' + e('keep.keep') + '</button></td></tr>';
+                }).join('') + '</tbody></table></div>';
         }
 
         function viaPill(item, arr) {
@@ -553,7 +570,7 @@
         }
 
         function bindList() {
-            all('[data-el="list"] .cl-keep').forEach(function (b) {
+            all('[data-el="list"] .cl-keep, [data-el="leaving"] .cl-keep').forEach(function (b) {
                 b.addEventListener('click', function (ev) {
                     ev.stopPropagation();
                     b.disabled = true;

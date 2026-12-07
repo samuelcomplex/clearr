@@ -221,6 +221,12 @@ public class MovieReport
 
 public class WatchReport
 {
+    /// <summary>The grace period in days (the Leaving soon section only shows when there is one).</summary>
+    public int GraceDays { get; set; }
+
+    /// <summary>What's on its way out, soonest first; filled by ClearrEngine.AddLeavingAsync for the UI.</summary>
+    public List<LeavingEntry> Leaving { get; set; } = new();
+
     public DateTime GeneratedAt { get; set; }
     public List<string> TrackedUsers { get; set; } = new();
     public bool SonarrConnected { get; set; }

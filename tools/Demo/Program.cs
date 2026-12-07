@@ -76,6 +76,9 @@ new SettingsStore(paths).Save(new ClearrSettings
     Sonarr = new() { Url = url + "/sonarr", ApiKey = "sonarr-key" },
     Radarr = new() { Url = url + "/radarr", ApiKey = "radarr-key" },
     ExcludedRootFolders = new() { "/kids" },
+    // Delete mode, so the demo shows what's leaving soon (it only ever deletes from the fake servers).
+    ShowsMode = CleanupMode.Delete,
+    MoviesMode = CleanupMode.Delete,
 });
 new KeepStore(paths).Set(paper.Id, true);
 new KeepStore(paths).Set(star.Seasons[1].Id, true);
