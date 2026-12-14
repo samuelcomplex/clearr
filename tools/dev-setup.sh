@@ -27,7 +27,11 @@ fi
 sudo usermod -aG docker "$USER"
 
 step ".NET SDKs 10 and 8"
-curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+# Microsoft's install script from a fixed commit, checked against its SHA-256 before it runs.
+DOTNET_INSTALL_COMMIT=ee83f9c42135205be4e0503bd472b6f99c9b7d51
+DOTNET_INSTALL_SHA256=082f7685e156738a1b2e2ed8381a621870d4ce8e8c59278034556f05c186eb2e
+curl -fsSL "https://raw.githubusercontent.com/dotnet/install-scripts/$DOTNET_INSTALL_COMMIT/src/dotnet-install.sh" -o /tmp/dotnet-install.sh
+echo "$DOTNET_INSTALL_SHA256  /tmp/dotnet-install.sh" | sha256sum -c --quiet
 for ch in 10.0 8.0; do sudo bash /tmp/dotnet-install.sh --channel "$ch" --install-dir /usr/share/dotnet; done
 sudo ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet
 # shellcheck disable=SC2016 # written literally into .bashrc
@@ -35,7 +39,10 @@ grep -q DOTNET_ROOT ~/.bashrc || printf '\nexport DOTNET_ROOT=/usr/share/dotnet\
 
 step "Node.js 22"
 if ! command -v node >/dev/null || [ "$(node -v | cut -d. -f1)" != v22 ]; then
-  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  # NodeSource's signed package repository (the same way as Docker and the GitHub CLI).
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+  echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list >/dev/null
+  sudo apt-get update -q
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq nodejs
 fi
 
@@ -47,9 +54,6 @@ if ! command -v gh >/dev/null; then
   sudo apt-get update -q
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -yq gh
 fi
-
-step "Claude Code"
-command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
 
 step "Repos in ~/src"
 mkdir -p ~/src
@@ -66,7 +70,8 @@ done
 
 cat <<'EOF'
 
-Done. Three things left, each one time only:
+Done. Four things left, each one time only:
+  0. If Claude Code isn't installed yet: curl -fsSL https://claude.ai/install.sh | bash
   1. Log out and back in (or reboot) so Docker works without sudo.
   2. gh auth login      → choose GitHub.com, HTTPS, "Login with a web browser", and enter the code it shows.
   3. cd ~/src/clearr && claude   → sign in with your Claude account when it asks.
