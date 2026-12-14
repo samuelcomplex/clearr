@@ -5,6 +5,7 @@
 [![Lint](https://github.com/samuelcomplex/clearr/actions/workflows/lint.yml/badge.svg)](https://github.com/samuelcomplex/clearr/actions/workflows/lint.yml)
 [![CodeQL](https://github.com/samuelcomplex/clearr/actions/workflows/codeql.yml/badge.svg)](https://github.com/samuelcomplex/clearr/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/samuelcomplex/clearr/badge)](https://scorecard.dev/viewer/?uri=github.com/samuelcomplex/clearr)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18175/badge)](https://www.bestpractices.dev/projects/18175)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors)](https://github.com/sponsors/samuelcomplex)
 
 ![Clearr](docs/logo/banner.png)
