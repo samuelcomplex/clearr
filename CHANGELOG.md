@@ -4,7 +4,9 @@ All notable changes to Clearr. Versions follow [semantic versioning](https://sem
 
 The Jellyfin plugin ([Clearr for Jellyfin](https://github.com/samuelcomplex/clearr-plugin)) is built from the same core. Its version `2.<minor>.<patch>.<build>` follows Clearr's.
 
-## [Unreleased] – 0.2.0
+## [Unreleased]
+
+## [0.2.0] – 2026-12-14
 
 The first public release.
 
@@ -69,4 +71,5 @@ The first public release.
 - Optional free-space target: only clean up drives that are running low, longest-finished first, stopping once there's enough room.
 - Whole Sonarr/Radarr root folders (a Kids or Anime folder, say) can be kept from Settings. Anything kept that way, by a favourite or by another tag can still get a Keep of its own; a single show or movie can be let go from a kept folder (with a confirmation).
 
-[Unreleased]: https://github.com/samuelcomplex/clearr/commits/main
+[Unreleased]: https://github.com/samuelcomplex/clearr/compare/v0.2.0...main
+[0.2.0]: https://github.com/samuelcomplex/clearr/releases/tag/v0.2.0
