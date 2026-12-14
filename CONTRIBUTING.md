@@ -16,7 +16,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and, for the J
 dotnet run --project src/Clearr                 # the app on http://localhost:8585
 dotnet run --project tests/Clearr.Tests         # all tests, against built-in fake Jellyfin/Sonarr/Radarr
 dotnet run --project tests/Clearr.Tests safety  # only the deletion safety tests
-npm run test:ui                                 # UI smoke test (simulated browser)
+npm run test:ui                                 # UI smoke test + property-based escaping test (simulated browser)
 npx playwright install chromium && npm run test:browser   # the demo in real Chromium: desktop, phone, accessibility
 dotnet run --project tools/Demo                 # a demo household on http://127.0.0.1:6567
 ```
@@ -38,6 +38,8 @@ npm ci && npx eslint
 ```
 
 CI also builds with warnings as errors, runs CodeQL, lints the Dockerfile and workflows, and checks that the container really runs.
+
+**New features and bug fixes come with automated tests** in the same pull request (a bug fix with a test that fails without it).
 
 **Anything that changes what gets deleted needs tests.** Add a case to `tests/Clearr.Tests/SafetyTests.cs`, and if you change a rule, update the independent `Oracle` there too, so the randomized test keeps checking it. Changes to settings that already exist need a step in `SettingsMigrations`.
 

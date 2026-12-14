@@ -4,7 +4,7 @@
   "description": "Lint tooling only; Clearr itself has no JavaScript build step.",
   "scripts": {
     "lint": "eslint",
-    "test:ui": "node tests/ui/smoke.mjs",
+    "test:ui": "node tests/ui/smoke.mjs && node tests/ui/properties.mjs",
     "test:browser": "playwright test"
   },
   "devDependencies": {
@@ -12,6 +12,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "eslint": "^10.16.0",
+    "fast-check": "^4.11.0",
     "globals": "^17.15.0",
     "jsdom": "^31.2.0"
   }

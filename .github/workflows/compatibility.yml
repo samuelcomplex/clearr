@@ -16,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   e2e:
@@ -32,8 +31,8 @@ jobs:
           - { jellyfin: latest,     arr: latest,  seerr: latest,  experimental: false }
           - { jellyfin: unstable,   arr: develop, seerr: develop, experimental: true }
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
@@ -89,12 +88,14 @@ jobs:
           for c in jellyfin sonarr radarr seerr; do echo "::group::$c"; docker logs $c 2>&1 | tail -120; echo "::endgroup::"; done
 
   report:
+    permissions:
+      issues: write
     name: Open issue on failure
     needs: [e2e]
     if: failure() && github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v9
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const title = 'Compatibility check failed';

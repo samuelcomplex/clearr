@@ -12,29 +12,28 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
       - name: Tests, with code coverage
         run: |
-          dotnet tool install -g dotnet-coverage
+          dotnet tool install -g dotnet-coverage --version 18.12.0
           dotnet build tests/Clearr.Tests -nologo
           dotnet-coverage collect -f cobertura -o coverage.cobertura.xml "dotnet tests/Clearr.Tests/bin/Debug/net10.0/Clearr.Tests.dll" | tee test.log
           grep -q "ALL PASSED" test.log
       - name: Coverage summary
         if: always()
         run: |
-          dotnet tool install -g dotnet-reportgenerator-globaltool
+          dotnet tool install -g dotnet-reportgenerator-globaltool --version 5.6.3
           reportgenerator -reports:coverage.cobertura.xml -targetdir:coverage -reporttypes:"Html;MarkdownSummaryGithub" -assemblyfilters:"+Clearr;+Clearr.Core"
           cat coverage/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: coverage
@@ -45,18 +44,18 @@ jobs:
     # The real app in real Chromium, on a desktop and a phone screen: script errors, layout and accessibility (axe).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: dotnet build tools/Demo -nologo
       - run: npm run test:browser
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: browser-report
@@ -69,9 +68,10 @@ jobs:
     # Builds the image and checks it really runs: health check, PUID/PGID, owner-only secret files.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/build-push-action@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           load: true
@@ -118,20 +118,25 @@ jobs:
           [ "$(stat -c %u "$RUNNER_TEMP/cfg/api.key")" = 1234 ]
 
   image:
+    permissions:
+      contents: write # attach the provenance to the GitHub release (tags only)
+      packages: write
+      id-token: write # sign the build provenance (Sigstore)
+      attestations: write
     needs: [test, browser, container]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository_owner }}/clearr
           tags: |
@@ -142,7 +147,8 @@ jobs:
         id: v
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"; else echo "version=$(grep -oPm1 '(?<=<Version>)[^<]+' src/Clearr/Clearr.csproj)" >> "$GITHUB_OUTPUT"; fi
-      - uses: docker/build-push-action@v7
+      - id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -152,3 +158,27 @@ jobs:
           build-args: VERSION=${{ steps.v.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Signed build provenance for every published image (verify with
+      # `gh attestation verify oci://ghcr.io/samuelcomplex/clearr:<version> --repo samuelcomplex/clearr`),
+      # and for a release, attached to the GitHub release too.
+      - name: Sign the build provenance
+        if: github.event_name != 'pull_request'
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository_owner }}/clearr
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+      - name: Attach to the GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          DIGEST: ${{ steps.push.outputs.digest }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          printf 'ghcr.io/samuelcomplex/clearr:%s\n%s\n' "$VERSION" "$DIGEST" > "clearr-${VERSION}-image.txt"
+          cp "$BUNDLE" "clearr-${VERSION}-image.sigstore.json"
+          # The release is published by hand, which creates the tag that started this build; wait for it briefly.
+          for _ in $(seq 1 10); do gh release view "v${VERSION}" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "v${VERSION}" "clearr-${VERSION}-image.txt" "clearr-${VERSION}-image.sigstore.json" --clobber

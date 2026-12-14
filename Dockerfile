@@ -1,5 +1,6 @@
-# syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+# Base images are pinned by digest; Dependabot proposes new digests weekly.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0@sha256:90e7fd8e883c907d946b623372587fbca8c4f89e10823881f38409610c907fde AS build
 WORKDIR /src
 COPY Directory.Build.props .editorconfig ./
 COPY src/Clearr/Clearr.csproj src/Clearr/
@@ -10,7 +11,7 @@ COPY src/Clearr.Core/ src/Clearr.Core/
 ARG VERSION=0.2.0
 RUN dotnet publish src/Clearr/Clearr.csproj -c Release -o /app -p:UseAppHost=false -p:Version=$VERSION
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a
 # su-exec drops from root to PUID:PGID; tzdata makes TZ work for the daily run time.
 # apk upgrade: the base image can lag behind Alpine's security fixes (the image scan fails on fixable ones).
 # hadolint ignore=DL3017,DL3018
