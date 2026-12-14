@@ -30,14 +30,14 @@ The first public release.
 ### Shows and movies, languages
 - Shows and movies each have their own cleanup mode and daily run time (two scheduled tasks in the plugin), so you can clean up one without the other.
 - A scheduled run that can't reach a server (one is restarting, say) is tried again every 30 minutes, up to 3 times.
-- English and Swedish, following the browser or a setting (the plugin follows each Jellyfin user's display language). Reasons, History and results are translated too; older History entries keep their English text.
+- English and Swedish, following the browser or a setting (the plugin follows each Jellyfin user's display language). Reasons, History and results are translated too.
 
 ### Running
 - Docker image for amd64 and arm64 on Alpine, running as `PUID`/`PGID` (or Docker's `user:`), with a health check.
 - HTTPS on port 8586 with your own certificate or a self-signed one.
 - Log files in `/config/logs` with rotation, a Logs page and a Debug logging option that records every call to Jellyfin, Sonarr, Radarr and Seerr (answer and time taken, never API keys), what each run decided for every show, season and movie and why, and when the next runs are due.
-- Settings carry a format version and are upgraded automatically, with a backup; a damaged settings file no longer stops Clearr from starting.
-- Much faster on large libraries: Jellyfin and Sonarr requests run side by side.
+- Settings carry a format version and are upgraded automatically, with a backup; a damaged settings file doesn't stop Clearr from starting.
+- Built for large libraries: Jellyfin and Sonarr requests run side by side.
 - Backup and restore of settings and the Keep list as one file.
 - FAQ: how to use Sonarr's and Radarr's Recycling Bin as an undo for removals.
 
@@ -50,7 +50,7 @@ The first public release.
 - Stored backups: weekly and before every restore or reset, plus **Backup now**; restore, download or delete them from the Backup page.
 
 ### Help
-- ⓘ icons explain the settings that tend to surprise (modes, the show rules, grace period, limits, free-space target, tags, favourites, dropped-off viewers, ignored users, Seerr requesters, Leaving soon) on hover or tap; long help texts moved into them. Viewer flags explain themselves on hover.
+- ⓘ icons explain the settings that tend to surprise (modes, the show rules, grace period, limits, free-space target, tags, favourites, dropped-off viewers, ignored users, Seerr requesters, Leaving soon) on hover or tap. Viewer flags explain themselves on hover.
 
 ### Problems
 - Problems from background runs show at the top of every page (stopped runs, unreachable services, failed removals or notifications, collection and free-space errors) until dismissed.
