@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<CommunityApplications>
+  <Profile>Clearr clears watched TV and movies from your Jellyfin server through Sonarr and Radarr, once everyone who started a show, season or movie has finished it. This repository holds Clearr's Docker template. For help or bug reports, open an issue on GitHub. There's also a Jellyfin plugin edition, Clearr for Jellyfin (github.com/samuelcomplex/clearr-plugin).</Profile>
+  <Icon>https://raw.githubusercontent.com/samuelcomplex/clearr/main/templates/clearr-icon.png</Icon>
+  <WebPage>https://github.com/samuelcomplex/clearr</WebPage>
+</CommunityApplications>

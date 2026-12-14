@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Clearr</Name>
+  <Repository>ghcr.io/samuelcomplex/clearr:latest</Repository>
+  <Registry>https://github.com/samuelcomplex/clearr/pkgs/container/clearr</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/samuelcomplex/clearr/issues</Support>
+  <Project>https://github.com/samuelcomplex/clearr</Project>
+  <ReadMe>https://github.com/samuelcomplex/clearr#readme</ReadMe>
+  <Overview>Clears watched TV and movies from your Jellyfin server. Clearr tracks how far each Jellyfin user has got with every show, season and movie, and once everyone who started something has finished it, removes it through Sonarr and Radarr (unmonitored first, so nothing downloads it again). Starts in Dry run so you can see what it would do; keep anything with one click, a tag, a root folder or a favourite. Optional grace period, Leaving soon collection, Seerr requests, notifications (ntfy, Discord, webhook) and a per-run size limit. Needs no access to your media folders: everything goes through the Jellyfin, Sonarr and Radarr APIs.</Overview>
+  <Category>MediaApp:Video Tools:Utilities</Category>
+  <WebUI>http://[IP]:[PORT:8585]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/samuelcomplex/clearr/main/templates/clearr.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/samuelcomplex/clearr/main/templates/clearr-icon.png</Icon>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Requires>Jellyfin 10.11 or newer. Sonarr and/or Radarr to remove files (optional: Seerr).</Requires>
+  <Config Name="Web UI" Target="8585" Default="8585" Mode="tcp" Description="Clearr's web interface (HTTP)." Type="Port" Display="always" Required="true" Mask="false">8585</Config>
+  <Config Name="HTTPS port" Target="8586" Default="8586" Mode="tcp" Description="Only if you turn on HTTPS in Clearr's Settings." Type="Port" Display="advanced" Required="false" Mask="false"></Config>
+  <Config Name="Config" Target="/config" Default="/mnt/user/appdata/clearr" Mode="rw" Description="Settings, keep list, history, backups and logs." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/clearr</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="User Clearr runs as; files in /config belong to it." Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Group Clearr runs as." Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+</Container>

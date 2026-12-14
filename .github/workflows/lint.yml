@@ -56,6 +56,18 @@ jobs:
           dockerfile: Dockerfile
       - name: Container scripts
         run: shellcheck docker/*.sh
+      - name: Unraid template and Community Applications profile
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          ET.parse("ca_profile.xml").getroot().find("Profile").text.strip() or exit("ca_profile.xml: empty <Profile>")
+          t = ET.parse("templates/clearr.xml").getroot()
+          for tag in ("Name", "Repository", "Overview", "Category", "WebUI", "TemplateURL", "Icon"):
+              (t.find(tag) is not None and (t.find(tag).text or "").strip()) or exit(f"templates/clearr.xml: missing <{tag}>")
+          ports = {c.get("Target") for c in t.iter("Config") if c.get("Type") == "Port"}
+          "8585" in ports or exit("templates/clearr.xml: the web UI port 8585 is missing")
+          print("Unraid template OK")
+          PY
 
   workflows:
     runs-on: ubuntu-latest

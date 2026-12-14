@@ -69,7 +69,13 @@ docker run -d --name clearr \
 
 Clearr is being submitted to Community Applications. Once it's listed, search for **Clearr** in the **Apps** tab: the template fills in the port, the `/config` path (`/mnt/user/appdata/clearr`) and Unraid's `PUID=99`, `PGID=100`.
 
-Until then, add it under **Docker → Add Container** with repository `ghcr.io/samuelcomplex/clearr:latest`, port `8585`, a path `/config` → `/mnt/user/appdata/clearr`, and the variables `PUID=99`, `PGID=100` and `TZ`.
+Until then, use the template directly: in a terminal on Unraid, run
+
+```sh
+wget -O /boot/config/plugins/dockerMan/templates-user/my-Clearr.xml https://raw.githubusercontent.com/samuelcomplex/clearr/main/templates/clearr.xml
+```
+
+then go to **Docker → Add Container**, pick **Clearr** under *Template*, check the paths and click **Apply**. Or fill it in by hand: repository `ghcr.io/samuelcomplex/clearr:latest`, port `8585`, a path `/config` → `/mnt/user/appdata/clearr`, and the variables `PUID=99` and `PGID=100` (Unraid adds `TZ` itself).
 
 ## Jellyfin plugin
 
