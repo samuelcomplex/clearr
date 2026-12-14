@@ -39,6 +39,8 @@ npm ci && npx eslint
 
 CI also builds with warnings as errors, runs CodeQL, lints the Dockerfile and workflows, and checks that the container really runs.
 
+**New features and bug fixes come with automated tests** in the same pull request (a bug fix with a test that fails without it).
+
 **Anything that changes what gets deleted needs tests.** Add a case to `tests/Clearr.Tests/SafetyTests.cs`, and if you change a rule, update the independent `Oracle` there too, so the randomized test keeps checking it. Changes to settings that already exist need a step in `SettingsMigrations`.
 
 Keep the UI and messages in plain English, and keep the plugin in mind: `Clearr.Core` must keep building for `net8.0` and work inside Jellyfin.
