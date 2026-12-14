@@ -39,3 +39,19 @@ internal sealed class CapturingLogger : Microsoft.Extensions.Logging.ILogger
         }
     }
 }
+
+/// <summary>A typed <see cref="CapturingLogger"/>, for classes that take an ILogger&lt;T&gt;.</summary>
+internal sealed class CapturingLogger<T> : Microsoft.Extensions.Logging.ILogger<T>
+{
+    private readonly CapturingLogger _inner = new();
+
+    public List<string> Lines => _inner.Lines;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+    public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        _inner.Log(logLevel, eventId, state, exception, formatter);
+}

@@ -16,6 +16,9 @@ public class Scheduler : BackgroundService
     private readonly SettingsStore _settings;
     private readonly ILogger<Scheduler> _log;
     private readonly Dictionary<CleanupScope, DateOnly> _lastRun = new();
+
+    // A run that failed because a server couldn't be reached is tried again: when, and how many retries so far.
+    private readonly Dictionary<CleanupScope, (DateTime At, int Attempt)> _retry = new();
     private readonly BackupStore? _backups;
 
     public Scheduler(ClearrEngine clearr, SettingsStore settings, ILogger<Scheduler> log, BackupStore? backups = null)
@@ -36,6 +39,9 @@ public class Scheduler : BackgroundService
         LogNextRuns(s);
     }
 
+    /// <summary>The local time (replaceable in tests).</summary>
+    public Func<DateTime> Clock { get; set; } = () => DateTime.Now;
+
     public DateTime? LastRunAt { get; private set; }
 
     public Msg? LastRunSummary { get; private set; }
@@ -50,8 +56,9 @@ public class Scheduler : BackgroundService
             return null;
         }
 
-        var today = DateTime.Today.Add(ParseTime(TimeFor(s, kind)));
-        return DateTime.Now < today && _lastRun[kind] < DateOnly.FromDateTime(DateTime.Now) ? today : today.AddDays(1);
+        var now = Clock();
+        var today = now.Date.Add(ParseTime(TimeFor(s, kind)));
+        return now < today && _lastRun[kind] < DateOnly.FromDateTime(now) ? today : today.AddDays(1);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -61,16 +68,23 @@ public class Scheduler : BackgroundService
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
-                WeeklyBackup();
-                foreach (var kind in Kinds)
-                {
-                    await RunIfDueAsync(kind, stoppingToken);
-                }
+                await TickAsync(stoppingToken);
             }
             catch (OperationCanceledException)
             {
                 return;
             }
+        }
+    }
+
+    /// <summary>One check: the weekly backup, then each kind's scheduled run and retry, when due.</summary>
+    public async Task TickAsync(CancellationToken stop)
+    {
+        WeeklyBackup();
+        foreach (var kind in Kinds)
+        {
+            await RunIfDueAsync(kind, stop);
+            await RetryIfDueAsync(kind, stop);
         }
     }
 
@@ -92,13 +106,30 @@ public class Scheduler : BackgroundService
     private async Task RunIfDueAsync(CleanupScope kind, CancellationToken stop)
     {
         var s = _settings.Get();
-        var now = DateTime.Now;
+        var now = Clock();
         if (DateOnly.FromDateTime(now) <= _lastRun[kind] || now.TimeOfDay < ParseTime(TimeFor(s, kind)))
         {
             return;
         }
 
         _lastRun[kind] = DateOnly.FromDateTime(now);
+        _retry.Remove(kind);
+        await RunAsync(kind, s, attempt: 0, stop);
+    }
+
+    private async Task RetryIfDueAsync(CleanupScope kind, CancellationToken stop)
+    {
+        if (!_retry.TryGetValue(kind, out var retry) || Clock() < retry.At)
+        {
+            return;
+        }
+
+        _retry.Remove(kind);
+        await RunAsync(kind, _settings.Get(), retry.Attempt, stop);
+    }
+
+    private async Task RunAsync(CleanupScope kind, ClearrSettings s, int attempt, CancellationToken stop)
+    {
         var mode = s.ModeFor(kind);
         var name = kind == CleanupScope.Movies ? "Movies" : "Shows";
         if (ClearrEngine.ScheduledDryRun(mode) is not bool dry || !s.Jellyfin.IsConfigured)
@@ -109,7 +140,15 @@ public class Scheduler : BackgroundService
 
         try
         {
-            _log.LogInformation("Scheduled {Kind} cleanup ({Mode})", name, mode);
+            if (attempt == 0)
+            {
+                _log.LogInformation("Scheduled {Kind} cleanup ({Mode})", name, mode);
+            }
+            else
+            {
+                _log.LogInformation("Scheduled {Kind} cleanup ({Mode}), retry {Retry} of {Max}", name, mode, attempt, ClearrEngine.MaxRetries);
+            }
+
             var r = await _clearr.CleanupAsync(dryRun: dry, record: true, stop, kind);
             LastRunAt = DateTime.UtcNow;
             LastRunSummary = new Msg($"run.{name.ToLowerInvariant()}{(r.DryRun ? "Dry" : "Cleanup")}", new()
@@ -126,7 +165,21 @@ public class Scheduler : BackgroundService
         {
             LastRunAt = DateTime.UtcNow;
             LastRunSummary = new Msg($"run.{name.ToLowerInvariant()}Failed", new() { ["error"] = ex.Message });
-            _log.LogError(ex, "Scheduled {Kind} cleanup failed", name);
+            var at = Clock() + ClearrEngine.RetryDelay;
+            if (ClearrEngine.IsUnreachable(ex) && attempt < ClearrEngine.MaxRetries && at < NextRun(_settings.Get(), kind))
+            {
+                // A server is probably restarting: try again in a while instead of waiting for tomorrow.
+                _retry[kind] = (at, attempt + 1);
+                _log.LogWarning("Scheduled {Kind} cleanup failed: {Message}. Trying again at {At:HH:mm} ({Retry} of {Max} retries)", name, ex.Message, at, attempt + 1, ClearrEngine.MaxRetries);
+            }
+            else if (ClearrEngine.IsUnreachable(ex))
+            {
+                _log.LogWarning("Scheduled {Kind} cleanup failed: {Message}. No more retries; next try at the next scheduled run", name, ex.Message);
+            }
+            else
+            {
+                _log.LogError(ex, "Scheduled {Kind} cleanup failed", name);
+            }
         }
 
         LogNextRuns(_settings.Get());

@@ -1035,6 +1035,23 @@ public sealed class ClearrEngine : IDisposable
         }
     }
 
+    /// <summary>How long a scheduled run waits before trying again after a server couldn't be reached.</summary>
+    public static readonly TimeSpan RetryDelay = TimeSpan.FromMinutes(30);
+
+    /// <summary>How many times a scheduled run is tried again after a server couldn't be reached.</summary>
+    public const int MaxRetries = 3;
+
+    /// <summary>
+    /// A failure worth retrying later: a server couldn't be reached, timed out or had a server error (5xx), as when
+    /// Jellyfin or Sonarr is restarting. Not a wrong API key, a bad answer or a bug: those won't fix themselves.
+    /// </summary>
+    public static bool IsUnreachable(Exception ex) => ex switch
+    {
+        ApiException a => a.Status is null or >= 500,
+        HttpRequestException => true,
+        _ => false,
+    };
+
     /// <summary>What a scheduled run does in each mode: null = don't run, true = dry run, false = delete.</summary>
     public static bool? ScheduledDryRun(CleanupMode mode) => mode switch
     {

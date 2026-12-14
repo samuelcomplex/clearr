@@ -503,6 +503,37 @@ Expect(Clearr.Api.Security.Check(From("203.0.113.9", "/api/status"), lanAuth) ==
     Expect(keptReasons.Count > 0 && keptReasons.All(x => x.ReasonMsg!.Code != "reason.kept"), $"Kept reason: reports use the specific wording ({keptReasons.Count} kept items checked)");
 }
 
+// A scheduled run that can't reach a server (it's restarting, say) is tried again after 30 minutes, up to 3 times.
+{
+    var retryDir = Path.Combine(tmp, "retry");
+    var retrySettings = new SettingsStore(new ConfigPaths(retryDir));
+    retrySettings.Save(new ClearrSettings { Jellyfin = new() { Url = "http://127.0.0.1:1", ApiKey = "jf-key" }, ShowsMode = CleanupMode.Delete, MoviesMode = CleanupMode.Off, ShowsScheduleTime = "04:00" });
+    using var retryEngine = new ClearrEngine(factory, retrySettings.Get, new JellyfinApiSource(factory, retrySettings.Get), keep, new HistoryStore(new ConfigPaths(retryDir)), NullLogger.Instance);
+    var schedLog = new CapturingLogger<Clearr.Api.Scheduler>();
+    var sched = new Clearr.Api.Scheduler(retryEngine, retrySettings, schedLog);
+    var night = DateTime.Today.AddDays(1).AddHours(4).AddMinutes(1);
+    int Runs() => schedLog.Lines.Count(l => l.Contains("Scheduled Shows cleanup (Delete)", StringComparison.Ordinal));
+    var at = night;
+    sched.Clock = () => at;
+    await sched.TickAsync(default);
+    var first = Runs();
+    at = night.AddMinutes(20);
+    await sched.TickAsync(default);
+    var early = Runs();
+    for (var i = 1; i <= 5; i++)
+    {
+        at = night.AddMinutes((30 * i) + 1);
+        await sched.TickAsync(default);
+    }
+
+    Expect(first == 1 && early == 1 && Runs() == 4 && schedLog.Lines.Count(l => l.StartsWith("Warning|", StringComparison.Ordinal)) == 4 && !schedLog.Lines.Any(l => l.StartsWith("Error|", StringComparison.Ordinal))
+        && schedLog.Lines.Any(l => l.Contains("Trying again at 04:31 (1 of 3 retries)", StringComparison.Ordinal)) && schedLog.Lines.Any(l => l.Contains("No more retries", StringComparison.Ordinal)),
+        $"Scheduler: a run that can't reach Jellyfin is retried every 30 minutes, 3 times, then waits for the next day ({Runs()} runs)");
+    Expect(ClearrEngine.IsUnreachable(new ApiException("x")) && ClearrEngine.IsUnreachable(new ApiException("x", 503)) && !ClearrEngine.IsUnreachable(new ApiException("x", 401))
+        && !ClearrEngine.IsUnreachable(new ApiException("x", 404)) && !ClearrEngine.IsUnreachable(new InvalidOperationException()),
+        "Scheduler: only unreachable servers, timeouts and server errors are retried (not a wrong API key or a bug)");
+}
+
 // Debug logging: every call to the servers and every decision is logged, and no API key ever is.
 {
     var cap = new CapturingLogger();

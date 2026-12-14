@@ -27,6 +27,7 @@ The first public release.
 
 ### Shows and movies, languages
 - Shows and movies each have their own cleanup mode and daily run time (two scheduled tasks in the plugin), so you can clean up one without the other.
+- A scheduled run that can't reach a server (one is restarting, say) is tried again every 30 minutes, up to 3 times.
 - English and Swedish, following the browser or a setting (the plugin follows each Jellyfin user's display language). Reasons, History and results are translated too; older History entries keep their English text.
 
 ### Running
