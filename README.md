@@ -182,6 +182,10 @@ Clearr is .NET 10 / ASP.NET Core with a plain HTML/JS UI and no third-party pack
 
 Clearr grew out of Watch Tracker, a Jellyfin plugin. That plugin is now [Clearr for Jellyfin](https://github.com/samuelcomplex/clearr-plugin): it is built from this repo's Clearr.Core, so both share the same features and updates.
 
+## How Clearr is made
+
+Clearr's code is written by an AI coding assistant, [Claude](https://www.anthropic.com/claude) by Anthropic. The ideas, features and decisions are mine: I decide what Clearr should do and how it should behave, and I run it on my own server, but I haven't written the code myself. Every change has to pass the automated tests described above (the deletion safety tests, the end-to-end tests against real Jellyfin, Sonarr and Radarr, and weekly mutation testing) before it is merged.
+
 ## Support
 
 Clearr is free and always will be. If it saves you some disk space and you want to say thanks, you can [sponsor me on GitHub](https://github.com/sponsors/samuelcomplex). GitHub takes no fee on personal sponsorships, so everything goes to development.
