@@ -40,7 +40,7 @@ collections, Sonarr's episode list lagging after a rescan, Seerr setup endpoints
 - `lang-en.json` and `lang-sv.json` must have the same keys and placeholders (the UI smoke test checks).
   Titles stay in English in both.
 - Settings changes need a migration in `SettingsMigrations` if the shape changes, and a reset-to-default entry.
-- Commit messages: plain, no `Co-Authored-By` or `Claude-Session` trailer lines. Push straight to main.
+- Commit messages: plain, no `Co-Authored-By` or `Claude-Session` trailer lines. `main` only takes pull requests: push a branch, open a PR, and merge it once its checks pass.
 - The owner's server (Clearr at http://192.168.1.6:8585, deployed as Portainer stack 5) is updated only when
   the owner asks. Never type passwords into anything; the owner signs in themselves.
 - Clearr's PUID must differ from Sonarr/Radarr's (1001) in the owner's setup.
