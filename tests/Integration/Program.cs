@@ -117,6 +117,15 @@ var allEpisodes = await Poll("Sonarr to load the episode list", async () =>
     var eps = await sonarr.GetFromJsonAsync<JsonArray>($"api/v3/episode?seriesId={seriesId}");
     return eps!.Count > 10 ? eps : null;
 });
+// Adding the series starts a refresh and disk scan. Importing while that scan runs can leave a file that no episode
+// points to (Sonarr's cleanup reads the file list before the episodes), so wait until Sonarr is idle.
+await Poll("Sonarr to finish adding the series", async () =>
+{
+    var series = await sonarr.GetFromJsonAsync<JsonObject>($"api/v3/series/{seriesId}");
+    var commands = await sonarr.GetFromJsonAsync<JsonArray>("api/v3/command");
+    var busy = commands!.Any(c => c!["status"]!.GetValue<string>() is "queued" or "started");
+    return series!["addOptions"] == null && !busy ? series : null;
+}, 120);
 var showDir = Path.Combine(media, "tv", ShowFolder);
 var importFiles = new JsonArray();
 foreach (var file in Directory.GetFiles(showDir, "*.mkv", SearchOption.AllDirectories))
@@ -143,6 +152,11 @@ await Poll("Sonarr to import the 3 episode files", async () =>
     var files = await sonarr.GetFromJsonAsync<JsonArray>($"api/v3/episodefile?seriesId={seriesId}");
     return files!.Count >= 3 ? files : null;
 }, 120);
+await Poll("Sonarr to link the 3 files to their episodes", async () =>
+{
+    var eps = await sonarr.GetFromJsonAsync<JsonArray>($"api/v3/episode?seriesId={seriesId}");
+    return eps!.Count(e => e!["hasFile"]!.GetValue<bool>()) >= 3 ? eps : null;
+}, 60);
 Expect(Directory.GetFiles(showDir, "*.mkv", SearchOption.AllDirectories).Length == 3, "Sonarr imported the files in place");
 
 await radarr.PostAsJsonAsync("api/v3/rootfolder", new { path = "/movies" });
